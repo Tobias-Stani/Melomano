@@ -13,7 +13,22 @@
     .sortable-chosen { transform:rotate(1.5deg); box-shadow:0 8px 24px rgba(0,0,0,.18); }
 
     /* Panel lateral */
-    #detailPanel { transition: transform .25s cubic-bezier(.4,0,.2,1); }
+    #detailPanel { transition: transform .25s cubic-bezier(.4,0,.2,1), visibility .25s; }
+
+    /* Acciones de la tarjeta: al pasar el mouse en compu, siempre visibles en pantallas táctiles */
+    .card-actions { opacity:0; transition:opacity .15s; }
+    .wish-card:hover .card-actions, .wish-card:focus-within .card-actions { opacity:1; }
+    @media (hover: none) { .card-actions { opacity:1; } }
+    .move-select { appearance:none; -webkit-appearance:none; background:transparent; cursor:pointer; }
+
+    /* Celular: una columna por pantalla, deslizando de a una */
+    @media (max-width: 639px) {
+        .kanban-board { scroll-snap-type:x mandatory; gap:.75rem; margin:0 -1.5rem; padding:0 1.5rem 1.5rem; scroll-padding:0 1.5rem; scrollbar-width:none; }
+        .kanban-board::-webkit-scrollbar { display:none; }
+        .kanban-col { min-width:calc(100vw - 4.5rem); max-width:calc(100vw - 4.5rem); scroll-snap-align:start; }
+        .wish-card { padding:.75rem; }
+        .card-actions button, .card-actions select { padding:.35rem .6rem; }
+    }
     #detailPanel.open { transform: translateX(0); }
 
     /* Chat en panel */
@@ -52,9 +67,9 @@
     {% if item.notes %}
     <p class="notes-display text-xs text-ink-400 italic mt-1.5 leading-snug">{{ item.notes }}</p>
     {% endif %}
-    <div class="flex items-center gap-1 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+    <div class="card-actions flex items-center gap-1 mt-2">
         <button onclick="event.stopPropagation(); promoteItem({{ item.id }}, '{{ item.title|e }}')"
-            class="px-2 py-0.5 rounded-lg text-xs border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition-all">
+            class="whitespace-nowrap px-2 py-0.5 rounded-lg text-xs border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition-all">
             + Colección
         </button>
         <button onclick="event.stopPropagation(); editNotes({{ item.id }}, `{{ item.notes|default('')|e }}`)"
@@ -69,7 +84,7 @@
 </div>
 {% endmacro %}
 
-<div class="max-w-full px-4 sm:px-6">
+<div class="max-w-full sm:px-6">
 
 <!-- ── Encabezado ─────────────────────────────────────── -->
 <div class="flex items-center justify-between mb-6 flex-wrap gap-3">
@@ -99,6 +114,22 @@
             + Nueva columna
         </button>
     </div>
+</div>
+
+<!-- ── Chips de columnas (celular) ─────────────────────── -->
+<div id="colChips" class="sm:hidden flex gap-2 overflow-x-auto -mx-6 px-6 pb-3" style="scrollbar-width:none">
+    <button type="button" onclick="scrollToCol('null')" data-chip="null"
+        class="col-chip flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-500 border border-cream-300 text-ink-600 transition-all">
+        <span class="w-2 h-2 rounded-full" style="background:#aaa69b"></span>Sin categoría
+        <span class="opacity-60 badge-count-null">{{ uncategorized|length }}</span>
+    </button>
+    {% for cat in categories %}
+    <button type="button" onclick="scrollToCol('{{ cat.id }}')" data-chip="{{ cat.id }}"
+        class="col-chip flex-shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-500 border border-cream-300 text-ink-600 transition-all">
+        <span class="w-2 h-2 rounded-full" style="background:{{ cat.color }}"></span>{{ cat.name }}
+        <span class="opacity-60 badge-count-{{ cat.id }}">{{ cat.items|length }}</span>
+    </button>
+    {% endfor %}
 </div>
 
 <!-- ── Board ──────────────────────────────────────────── -->
@@ -141,7 +172,7 @@
 
 <!-- ── Fila "Todos" ──────────────────────────────────── -->
 {% set all_items = uncategorized + categories|map(attribute='items')|sum(start=[]) %}
-<div id="todos-section" class="mt-6 px-4 sm:px-6 {% if not all_items %}hidden{% endif %}">
+<div id="todos-section" class="mt-6 sm:px-6 {% if not all_items %}hidden{% endif %}">
     <div class="rounded-2xl bg-cream-100 border border-cream-200 overflow-hidden">
         <div class="px-4 py-2.5 flex items-center gap-2 border-b border-cream-200">
             <span class="text-sm font-600 text-ink-700">Todos los discos</span>
@@ -174,7 +205,7 @@
 <div id="detailOverlay" class="hidden fixed inset-0 bg-black/40 z-40" onclick="closeDetail()"></div>
 <div id="detailPanel"
      class="fixed top-0 right-0 h-full w-full max-w-lg bg-cream-50 z-50 shadow-2xl overflow-y-auto flex flex-col"
-     style="transform:translateX(100%)">
+     style="transform:translateX(100%); visibility:hidden">
 
     <!-- Header -->
     <div class="flex items-center justify-between p-4 border-b border-cream-200 sticky top-0 bg-cream-50 z-10">
@@ -254,8 +285,8 @@
 </div>
 
 <!-- ── Modal: Buscar disco ────────────────────────────── -->
-<div id="searchModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-    <div class="bg-cream-50 rounded-2xl shadow-xl w-full max-w-lg max-h-[85vh] flex flex-col relative">
+<div id="searchModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center sm:p-4">
+    <div class="bg-cream-50 rounded-t-2xl sm:rounded-2xl shadow-xl w-full max-w-lg max-h-[92vh] sm:max-h-[85vh] flex flex-col relative">
         <!-- Overlay de carga sobre el modal -->
         <div id="searchLoadingOverlay" class="hidden absolute inset-0 bg-cream-50/80 backdrop-blur-sm rounded-2xl z-10 flex flex-col items-center justify-center gap-2">
             <div class="w-8 h-8 border-2 border-ink-800 border-t-transparent rounded-full animate-spin"></div>
@@ -266,7 +297,7 @@
             <button onclick="closeSearch()" class="text-ink-400 hover:text-ink-700 text-lg">✕</button>
         </div>
         <div class="p-4 border-b border-cream-200">
-            <div class="flex gap-2">
+            <div class="flex flex-col sm:flex-row gap-2">
                 <input id="searchInput" type="text" placeholder="Artista, álbum..."
                     class="flex-1 border border-cream-300 rounded-xl px-3 py-2 text-sm bg-cream-50 focus:outline-none focus:ring-2 focus:ring-cream-400"
                     oninput="debounceSearch(this.value)" autocomplete="off" />
@@ -397,10 +428,16 @@ colIds.forEach(id => {
         animation:  150,
         ghostClass: 'sortable-ghost',
         chosenClass:'sortable-chosen',
+        delay:      250,
+        delayOnTouchOnly: true,
+        filter:     'button, select',
+        preventOnFilter: false,
         onEnd(evt) {
             const itemId = evt.item.dataset.id;
             const toCol  = evt.to.id.replace('col-', '');
             const catId  = toCol === 'null' ? null : parseInt(toCol);
+            evt.item.dataset.cat = toCol;
+            syncMoveSelect(evt.item);
             fetch(`/wishlist/items/${itemId}/move`, {
                 method:  'POST',
                 headers: {'Content-Type':'application/json'},
@@ -456,10 +493,71 @@ function removeFromTodos(itemId) {
 function updateCounts() {
     colIds.forEach(id => {
         const col   = document.getElementById(`col-${id}`);
-        const badge = document.querySelector(`.badge-count-${id}`);
-        if (col && badge) badge.textContent = col.querySelectorAll('.wish-card').length;
+        if (!col) return;
+        document.querySelectorAll(`.badge-count-${id}`).forEach(b => b.textContent = col.querySelectorAll('.wish-card').length);
     });
 }
+
+// ── Mover entre columnas sin arrastrar (clave en celular) ──
+const COLUMNS = [{ id: 'null', name: 'Sin categoría' },
+    ...{{ categories | map(attribute='id') | list | tojson }}.map((id, i) => ({ id: String(id), name: {{ categories | map(attribute='name') | list | tojson }}[i] }))];
+
+function addMoveSelect(card) {
+    if (COLUMNS.length < 2) return;
+    const sel = document.createElement('select');
+    sel.className = 'move-select w-[4.75rem] min-w-0 px-2 py-0.5 rounded-lg text-xs border border-cream-300 text-ink-500 hover:bg-cream-200 transition-all';
+    sel.title = 'Mover a otra columna';
+    sel.onclick = e => e.stopPropagation();
+    sel.onchange = () => moveItem(card, sel.value);
+    card.querySelector('.card-actions').insertBefore(sel, card.querySelector('.card-actions .ml-auto'));
+    syncMoveSelect(card);
+}
+
+function syncMoveSelect(card) {
+    const sel = card.querySelector('.move-select');
+    if (!sel) return;
+    sel.innerHTML = '<option value="" selected disabled>⇄ Mover</option>';
+    COLUMNS.filter(c => c.id !== card.dataset.cat).forEach(c => sel.add(new Option(c.name, c.id)));
+}
+
+function moveItem(card, toCol) {
+    document.getElementById(`col-${toCol}`).appendChild(card);
+    card.dataset.cat = toCol;
+    syncMoveSelect(card);
+    updateCounts();
+    fetch(`/wishlist/items/${card.dataset.id}/move`, {
+        method:  'POST',
+        headers: {'Content-Type':'application/json'},
+        body:    JSON.stringify({ category_id: toCol === 'null' ? null : parseInt(toCol) }),
+    });
+}
+
+document.querySelectorAll('.wish-card').forEach(addMoveSelect);
+
+// ── Chips de columnas (celular) ───────────────────────
+function scrollToCol(id) {
+    const board = document.getElementById('columnsBoard');
+    const col   = board.querySelector(`.kanban-col[data-col-id="${id}"]`);
+    const pad   = parseFloat(getComputedStyle(board).paddingLeft);
+    board.scrollTo({ left: board.scrollLeft + col.getBoundingClientRect().left - board.getBoundingClientRect().left - pad, behavior: 'smooth' });
+}
+
+function markActiveChip() {
+    const board = document.getElementById('columnsBoard');
+    const cols  = [...board.querySelectorAll('.kanban-col')];
+    const left  = board.getBoundingClientRect().left;
+    const dist  = c => Math.abs(c.getBoundingClientRect().left - left);
+    const active = cols.reduce((best, c) => dist(c) < dist(best) ? c : best, cols[0]);
+    document.querySelectorAll('.col-chip').forEach(ch => {
+        const on = ch.dataset.chip === active.dataset.colId;
+        ch.classList.toggle('bg-ink-800', on);
+        ch.classList.toggle('text-cream-50', on);
+        ch.classList.toggle('text-ink-600', !on);
+        ch.classList.toggle('border-transparent', on);
+    });
+}
+document.getElementById('columnsBoard').addEventListener('scroll', markActiveChip, { passive: true });
+markActiveChip();
 
 // ── Construir tarjeta desde JS (AJAX) ─────────────────
 function buildCard(item) {
@@ -483,14 +581,15 @@ function buildCard(item) {
                 ${meta}
             </div>
         </div>
-        <div class="flex items-center gap-1 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+        <div class="card-actions flex items-center gap-1 mt-2">
             <button onclick="event.stopPropagation();promoteItem(${item.id},'${safeTitle}')"
-                class="px-2 py-0.5 rounded-lg text-xs border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition-all">+ Colección</button>
+                class="whitespace-nowrap px-2 py-0.5 rounded-lg text-xs border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition-all">+ Colección</button>
             <button onclick="event.stopPropagation();editNotes(${item.id},'')"
                 class="px-2 py-0.5 rounded-lg text-xs border border-cream-300 text-ink-500 hover:bg-cream-200 transition-all">📝</button>
             <button onclick="event.stopPropagation();deleteItem(${item.id})"
                 class="ml-auto px-2 py-0.5 rounded-lg text-xs border border-red-200 text-red-400 hover:bg-red-50 transition-all">✕</button>
         </div>`;
+    addMoveSelect(div);
     return div;
 }
 
@@ -680,7 +779,8 @@ async function openDetail(id) {
     document.getElementById('dpContent').classList.add('hidden');
     document.getElementById('detailOverlay').classList.remove('hidden');
     const panel = document.getElementById('detailPanel');
-    panel.style.transform = 'translateX(0)';
+    panel.style.transform  = 'translateX(0)';
+    panel.style.visibility = 'visible';
 
     const resp = await fetch(`/wishlist/items/${id}/detail`);
     const d    = await resp.json();
@@ -755,7 +855,8 @@ async function openDetail(id) {
 }
 
 function closeDetail() {
-    document.getElementById('detailPanel').style.transform = 'translateX(100%)';
+    document.getElementById('detailPanel').style.transform  = 'translateX(100%)';
+    document.getElementById('detailPanel').style.visibility = 'hidden';
     document.getElementById('detailOverlay').classList.add('hidden');
     detailItemId = null;
 }
