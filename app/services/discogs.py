@@ -250,9 +250,13 @@ async def search_discogs(query: str, search_type: str = "release") -> list[dict]
 
     out = []
     for r in results:
+        artist, sep, title = r.get("title", "").partition(" - ")
+        if not sep:
+            artist, title = "", artist
         out.append({
             "discogs_id": r.get("id"),
-            "title":      r.get("title", ""),
+            "title":      title,
+            "artist":     artist,
             "year":       r.get("year"),
             "genre":      ", ".join(r.get("genre", []) + r.get("style", [])),
             "label":      r.get("label", [None])[0] if r.get("label") else None,

@@ -6,7 +6,8 @@
 <style>
     .kanban-board   { display:flex; gap:1rem; overflow-x:auto; align-items:flex-start; padding-bottom:1.5rem; }
     .kanban-col     { min-width:260px; max-width:260px; flex-shrink:0; }
-    .kanban-cards   { min-height:80px; }
+    .kanban-cards   { min-height:80px; max-height:calc(100vh - 15rem); max-height:calc(100svh - 15rem);
+                      overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#d4b08a transparent; }
     .wish-card      { cursor:grab; user-select:none; }
     .wish-card:active { cursor:grabbing; }
     .sortable-ghost  { opacity:.35; }
@@ -19,7 +20,30 @@
     .card-actions { opacity:0; transition:opacity .15s; }
     .wish-card:hover .card-actions, .wish-card:focus-within .card-actions { opacity:1; }
     @media (hover: none) { .card-actions { opacity:1; } }
+    .wish-card { --card-bg:#fff; }
+    html.dark .wish-card { --card-bg:#1f2937; }
+    @media (hover: hover) {
+        .wish-card { position:relative; }
+        .card-actions {
+            position:absolute; top:0; bottom:0; right:0; margin:0; padding:0 .6rem 0 2.5rem;
+            border-radius:0 .75rem .75rem 0;
+            background:linear-gradient(to right, transparent, var(--card-bg) 2.25rem);
+            pointer-events:none;
+        }
+        .wish-card:hover .card-actions, .wish-card:focus-within .card-actions { pointer-events:auto; }
+        .card-actions .ml-auto { margin-left:0; }
+        .card-actions .act-label { display:none; }
+        .card-actions .move-select { width:1.75rem; padding-left:.5rem; padding-right:0; }
+    }
     .move-select { appearance:none; -webkit-appearance:none; background:transparent; cursor:pointer; }
+
+    /* Compu: tablero del alto que queda en pantalla (lo fija fitBoard) y columnas todas iguales */
+    @media (min-width: 640px) {
+        .kanban-board { align-items:stretch; padding-bottom:.75rem; }
+        .kanban-col   { flex:1 1 0; min-width:240px; max-width:none; }  /* mismo ancho, llenan la fila; con muchas columnas, scroll */
+        .kanban-col > div { height:100%; display:flex; flex-direction:column; }
+        .kanban-cards { flex:1; max-height:none; }
+    }
 
     /* Celular: una columna por pantalla, deslizando de a una */
     @media (max-width: 639px) {
@@ -68,9 +92,9 @@
     <p class="notes-display text-xs text-ink-400 italic mt-1.5 leading-snug">{{ item.notes }}</p>
     {% endif %}
     <div class="card-actions flex items-center gap-1 mt-2">
-        <button onclick="event.stopPropagation(); promoteItem({{ item.id }}, '{{ item.title|e }}')"
+        <button title="Agregar a mi colección" onclick="event.stopPropagation(); promoteItem({{ item.id }}, '{{ item.title|e }}')"
             class="whitespace-nowrap px-2 py-0.5 rounded-lg text-xs border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition-all">
-            + Colección
+            +<span class="act-label"> Colección</span>
         </button>
         <button onclick="event.stopPropagation(); editNotes({{ item.id }}, `{{ item.notes|default('')|e }}`)"
             class="px-2 py-0.5 rounded-lg text-xs border border-cream-300 text-ink-500 hover:bg-cream-200 transition-all">
@@ -476,6 +500,7 @@ function addToTodos(item) {
     const strip   = document.getElementById('todos-strip');
     const counter = document.getElementById('todos-count');
     section.classList.remove('hidden');
+    fitBoard();
     strip.appendChild(buildTodoCard(item));
     counter.textContent = strip.children.length;
 }
@@ -487,7 +512,7 @@ function removeFromTodos(itemId) {
     if (el) el.remove();
     const remaining = strip ? strip.children.length : 0;
     if (counter) counter.textContent = remaining;
-    if (remaining === 0) document.getElementById('todos-section').classList.add('hidden');
+    if (remaining === 0) { document.getElementById('todos-section').classList.add('hidden'); fitBoard(); }
 }
 
 function updateCounts() {
@@ -516,7 +541,8 @@ function addMoveSelect(card) {
 function syncMoveSelect(card) {
     const sel = card.querySelector('.move-select');
     if (!sel) return;
-    sel.innerHTML = '<option value="" selected disabled>⇄ Mover</option>';
+    // Con mouse la barrita es solo íconos; en pantallas táctiles va con texto
+    sel.innerHTML = `<option value="" selected disabled>${matchMedia('(hover: hover)').matches ? '⇄' : '⇄ Mover'}</option>`;
     COLUMNS.filter(c => c.id !== card.dataset.cat).forEach(c => sel.add(new Option(c.name, c.id)));
 }
 
@@ -533,6 +559,18 @@ function moveItem(card, toCol) {
 }
 
 document.querySelectorAll('.wish-card').forEach(addMoveSelect);
+
+// ── Compu: columnas + "Todos los discos" entran en una pantalla ──
+function fitBoard() {
+    const board = document.getElementById('columnsBoard');
+    if (innerWidth < 640) { board.style.height = ''; return; }
+    const todos  = document.getElementById('todos-section');
+    const below  = todos.classList.contains('hidden') ? 0 : todos.offsetHeight + parseFloat(getComputedStyle(todos).marginTop);
+    const bottom = 24; // aire debajo de "Todos" antes del borde de la pantalla
+    board.style.height = Math.max(320, innerHeight - board.getBoundingClientRect().top - scrollY - below - bottom) + 'px';
+}
+addEventListener('resize', fitBoard);
+fitBoard();
 
 // ── Chips de columnas (celular) ───────────────────────
 function scrollToCol(id) {
@@ -583,7 +621,7 @@ function buildCard(item) {
         </div>
         <div class="card-actions flex items-center gap-1 mt-2">
             <button onclick="event.stopPropagation();promoteItem(${item.id},'${safeTitle}')"
-                class="whitespace-nowrap px-2 py-0.5 rounded-lg text-xs border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition-all">+ Colección</button>
+                class="whitespace-nowrap px-2 py-0.5 rounded-lg text-xs border border-emerald-200 text-emerald-600 hover:bg-emerald-50 transition-all" title="Agregar a mi colección">+<span class="act-label"> Colección</span></button>
             <button onclick="event.stopPropagation();editNotes(${item.id},'')"
                 class="px-2 py-0.5 rounded-lg text-xs border border-cream-300 text-ink-500 hover:bg-cream-200 transition-all">📝</button>
             <button onclick="event.stopPropagation();deleteItem(${item.id})"

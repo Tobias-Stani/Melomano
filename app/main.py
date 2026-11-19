@@ -1,5 +1,5 @@
 import os
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 
@@ -18,7 +18,7 @@ from app.models import saved_setlist  # noqa: F401
 from app.models import movie          # noqa: F401
 from app.models.user import User
 from app.models.featured import FeaturedItem
-from app.auth import hash_password
+from app.auth import hash_password, get_current_user
 
 
 @asynccontextmanager
@@ -56,6 +56,21 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Melomano", version="1.0.0", lifespan=lifespan)
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
+
+
+@app.middleware("http")
+async def public_nav(request: Request, call_next):
+    # Sin sesión, el menú muestra la wishlist pública del admin (el mismo dueño que la colección de "/")
+    request.state.public_wishlist = None
+    if request.method == "GET" and not request.url.path.startswith("/static") and not get_current_user(request):
+        db = SessionLocal()
+        try:
+            admin = db.query(User).filter(User.is_admin == True).first()
+            if admin and admin.wishlist_public:
+                request.state.public_wishlist = f"/u/{admin.username}/wishlist"
+        finally:
+            db.close()
+    return await call_next(request)
 
 app.include_router(auth.router)
 app.include_router(albums.router)
