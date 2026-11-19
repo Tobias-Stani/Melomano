@@ -50,22 +50,21 @@
             <p class="text-xs uppercase tracking-widest text-ink-400 mb-4">Sin categoría</p>
             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                 {% for item in uncategorized %}
-                <div class="group">
+                {# Toda la tarjeta abre Discogs; sin link guardado, busca el disco #}
+                <a href="{{ item.discogs_url or 'https://www.discogs.com/search/?type=all&q=' ~ ((item.artist ~ ' ' ~ item.title)|urlencode) }}"
+                    target="_blank" rel="noopener" class="group block" title="Ver en Discogs">
                     <div class="aspect-square rounded-xl overflow-hidden bg-cream-200 mb-2 shadow-sm group-hover:shadow-md transition-all group-hover:scale-[1.02] relative">
                         {% if item.cover_url %}
                         <img src="{{ item.cover_url }}" alt="{{ item.title }}" class="w-full h-full object-cover" loading="lazy"/>
                         {% else %}
                         <div class="w-full h-full flex items-center justify-center text-4xl">🎵</div>
                         {% endif %}
-                        {% if item.discogs_url %}
-                        <a href="{{ item.discogs_url }}" target="_blank" rel="noopener"
-                            class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/50 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity">↗</a>
-                        {% endif %}
+                        <span class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/50 text-white flex items-center justify-center text-xs sm:opacity-0 group-hover:opacity-100 transition-opacity">↗</span>
                     </div>
                     <p class="text-xs font-600 text-ink-700 truncate leading-tight">{{ item.title }}</p>
                     <p class="text-xs text-ink-400 truncate">{{ item.artist }}</p>
                     {% if item.year %}<p class="text-xs text-ink-300">{{ item.year }}</p>{% endif %}
-                </div>
+                </a>
                 {% endfor %}
             </div>
         </section>
@@ -81,7 +80,9 @@
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                 {% for item in cat.items %}
-                <div class="group">
+                {# Toda la tarjeta abre Discogs; sin link guardado, busca el disco #}
+                <a href="{{ item.discogs_url or 'https://www.discogs.com/search/?type=all&q=' ~ ((item.artist ~ ' ' ~ item.title)|urlencode) }}"
+                    target="_blank" rel="noopener" class="group block" title="Ver en Discogs">
                     <div class="aspect-square rounded-xl overflow-hidden bg-cream-200 mb-2 shadow-sm group-hover:shadow-md transition-all group-hover:scale-[1.02] relative">
                         {% if item.cover_url %}
                         <img src="{{ item.cover_url }}" alt="{{ item.title }}" class="w-full h-full object-cover" loading="lazy"/>
@@ -89,15 +90,12 @@
                         <div class="w-full h-full flex items-center justify-center text-4xl">🎵</div>
                         {% endif %}
                         <div class="absolute top-1.5 left-1.5 w-2.5 h-2.5 rounded-full shadow" style="background:{{ cat.color }}"></div>
-                        {% if item.discogs_url %}
-                        <a href="{{ item.discogs_url }}" target="_blank" rel="noopener"
-                            class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/50 flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity">↗</a>
-                        {% endif %}
+                        <span class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/50 text-white flex items-center justify-center text-xs sm:opacity-0 group-hover:opacity-100 transition-opacity">↗</span>
                     </div>
                     <p class="text-xs font-600 text-ink-700 truncate leading-tight">{{ item.title }}</p>
                     <p class="text-xs text-ink-400 truncate">{{ item.artist }}</p>
                     {% if item.year %}<p class="text-xs text-ink-300">{{ item.year }}</p>{% endif %}
-                </div>
+                </a>
                 {% endfor %}
             </div>
         </section>
