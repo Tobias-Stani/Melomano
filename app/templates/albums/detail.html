@@ -1,20 +1,37 @@
 {% extends "base.html" %}
 {% block title %}{{ album.artist }} — {{ album.title }}{% endblock %}
 
+{% block head %}
+<style>
+    .album-fade { background:linear-gradient(to bottom, transparent, #f9f3e8); }
+    html.dark .album-fade { background:linear-gradient(to bottom, transparent, #111827); }
+    .thumbs { scrollbar-width:none; }
+    .thumbs::-webkit-scrollbar { display:none; }
+    @media (max-width:767px) { .thumbs { justify-content:safe center; } }
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="max-w-3xl mx-auto">
 
     <a href="/" class="inline-flex items-center gap-1.5 text-sm text-ink-400 hover:text-ink-700 mb-6 transition-all">
-        ← Volver a la coleccion
+        ← Volver a la colección
     </a>
 
-    <div class="flex gap-8 items-start flex-wrap md:flex-nowrap mb-8">
+    {% set primary = extra.images[0].url if extra and extra.images else album.cover_url %}
+    <div class="relative isolate md:flex md:gap-8 md:items-start mb-8">
+
+        <!-- Fondo difuminado con la propia tapa (solo celular) -->
+        {% if primary %}
+        <div class="md:hidden absolute -top-20 -inset-x-6 h-96 -z-10 overflow-hidden pointer-events-none" aria-hidden="true">
+            <div class="absolute inset-0 bg-center bg-cover blur-3xl opacity-40 scale-125" style="background-image:url('{{ primary }}')"></div>
+            <div class="album-fade absolute inset-x-0 bottom-0 h-40"></div>
+        </div>
+        {% endif %}
 
         <!-- Portada + galería -->
-        <div class="flex-shrink-0 w-48 md:w-56 space-y-2">
-            <!-- Portada principal -->
-            <div class="aspect-square rounded-2xl overflow-hidden bg-cream-200 shadow-md cursor-pointer" onclick="openLightbox(0)">
-                {% set primary = extra.images[0].url if extra and extra.images else album.cover_url %}
+        <div class="md:w-56 md:flex-shrink-0">
+            <div class="mx-auto w-[72%] max-w-[18rem] md:w-full aspect-square rounded-2xl overflow-hidden bg-cream-200 shadow-2xl md:shadow-md cursor-pointer" onclick="openLightbox(0)">
                 {% if primary %}
                 <img id="mainCover" src="{{ primary }}" alt="{{ album.title }}" class="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
                     onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
@@ -24,82 +41,78 @@
                 {% endif %}
             </div>
 
-            <!-- Thumbnails extras -->
             {% if extra and extra.images|length > 1 %}
-            <div class="flex gap-1.5 flex-wrap">
-                {% for img in extra.images[:6] %}
-                <div class="w-12 h-12 rounded-lg overflow-hidden bg-cream-200 cursor-pointer border-2 {% if loop.first %}border-ink-400{% else %}border-transparent{% endif %} hover:border-ink-400 transition-all"
-                    onclick="openLightbox({{ loop.index0 }})">
-                    <img src="{{ img.url }}" class="w-full h-full object-cover"
+            <div class="thumbs flex gap-2 overflow-x-auto mt-4 p-1 md:flex-wrap">
+                {% for img in extra.images[:8] %}
+                <button type="button" class="w-14 h-14 md:w-12 md:h-12 flex-shrink-0 rounded-xl overflow-hidden bg-cream-200 ring-2 {% if loop.first %}ring-ink-400{% else %}ring-transparent{% endif %} hover:ring-ink-400 transition-all"
+                    onclick="openLightbox({{ loop.index0 }})" aria-label="Ver imagen {{ loop.index }}">
+                    <img src="{{ img.url }}" class="w-full h-full object-cover" loading="lazy"
                         onerror="this.parentElement.style.display='none'" />
-                </div>
+                </button>
                 {% endfor %}
             </div>
-            {% endif %}
-
-            {% if album.discogs_url %}
-            <a href="{{ album.discogs_url }}" target="_blank"
-                class="flex items-center justify-center gap-1.5 text-xs text-ink-400 hover:text-ink-700 transition-all pt-1">
-                Ver en Discogs ↗
-            </a>
             {% endif %}
         </div>
 
         <!-- Info principal -->
-        <div class="flex-1 min-w-0">
-            <div class="flex items-start gap-2 flex-wrap mb-2">
-                {% if album.format_type %}<span class="text-xs bg-cream-200 text-ink-600 px-2.5 py-0.5 rounded-full">{{ album.format_type }}</span>{% endif %}
-                {% if album.owned %}<span class="text-xs bg-cream-200 text-ink-600 px-2.5 py-0.5 rounded-full">💿 Coleccion</span>{% endif %}
-                {% if album.wishlist %}<span class="text-xs bg-cream-200 text-ink-600 px-2.5 py-0.5 rounded-full">🔖 Wishlist</span>{% endif %}
-                {% if album.listened %}<span class="text-xs bg-cream-200 text-ink-600 px-2.5 py-0.5 rounded-full">✓ Escuchado</span>{% endif %}
-                {% if crate %}<a href="/bateas" class="text-xs px-2.5 py-0.5 rounded-full font-500 hover:opacity-80 transition-all" style="background:{{ crate.color }}22; color:{{ crate.color }}; border: 1px solid {{ crate.color }}55;">📦 {{ crate.name }}</a>{% endif %}
+        <div class="flex-1 min-w-0 mt-6 md:mt-0">
+            <div class="text-center md:text-left">
+                <h1 class="font-serif text-[2rem] md:text-3xl font-700 text-ink-800 tracking-tight leading-tight">{{ album.title }}</h1>
+                <p class="text-lg md:text-xl text-ink-500 mt-1 leading-snug">{{ album.artist }}</p>
+
+                <div class="flex items-center gap-2 flex-wrap justify-center md:justify-start mt-4">
+                    {% if album.format_type %}<span class="text-xs bg-cream-200 text-ink-600 px-3 py-1 rounded-full">{{ album.format_type }}</span>{% endif %}
+                    {% if album.owned %}<span class="text-xs bg-cream-200 text-ink-600 px-3 py-1 rounded-full">💿 Colección</span>{% endif %}
+                    {% if album.wishlist %}<span class="text-xs bg-cream-200 text-ink-600 px-3 py-1 rounded-full">🔖 Wishlist</span>{% endif %}
+                    {% if album.listened %}<span class="text-xs bg-cream-200 text-ink-600 px-3 py-1 rounded-full">✓ Escuchado</span>{% endif %}
+                    {% if crate %}<a href="/bateas" class="text-xs px-3 py-1 rounded-full font-500 hover:opacity-80 transition-all" style="background:{{ crate.color }}22; color:{{ crate.color }}; border: 1px solid {{ crate.color }}55;">📦 {{ crate.name }}</a>{% endif %}
+                </div>
             </div>
 
-            <h1 class="font-serif text-3xl font-700 text-ink-800 tracking-tight leading-tight mb-1">{{ album.title }}</h1>
-            <p class="text-xl text-ink-500 mb-4">{{ album.artist }}</p>
-
-            <div class="flex gap-5 text-sm text-ink-400 mb-4 flex-wrap">
-                {% if album.year %}<span>{{ album.year }}</span>{% endif %}
-                {% if extra and extra.country %}<span>{{ extra.country }}</span>{% endif %}
-                {% if album.genre %}<span>{{ album.genre }}</span>{% endif %}
-                {% if album.label %}<span>{{ album.label }}</span>{% endif %}
-            </div>
+            <!-- Ficha -->
+            {% set facts = [('Año', album.year), ('País', extra.country if extra else None), ('Género', album.genre), ('Sello', album.label)] | selectattr(1) | list %}
+            {% if facts %}
+            <dl class="grid grid-cols-2 gap-px bg-cream-200 border border-cream-200 rounded-2xl overflow-hidden mt-6">
+                {% for label, value in facts %}
+                <div class="bg-cream-50 px-4 py-3 {% if loop.last and loop.length is odd %}col-span-2{% endif %}">
+                    <dt class="text-[11px] uppercase tracking-widest text-ink-400">{{ label }}</dt>
+                    <dd class="text-sm text-ink-700 mt-0.5 leading-snug">{{ value }}</dd>
+                </div>
+                {% endfor %}
+            </dl>
+            {% endif %}
 
             <!-- Community stats de Discogs -->
             {% if extra and extra.rating_avg %}
-            <div class="flex items-center gap-4 mb-4 text-sm">
+            <div class="flex items-center gap-4 mt-4 text-sm flex-wrap justify-center md:justify-start">
                 <div class="flex items-center gap-1.5">
                     <span class="text-amber-500 text-base">★</span>
                     <span class="font-600 text-ink-700">{{ "%.1f"|format(extra.rating_avg) }}</span>
                     <span class="text-ink-400">/ 5</span>
                     {% if extra.rating_count %}<span class="text-xs text-ink-400">({{ extra.rating_count }} votos)</span>{% endif %}
                 </div>
-                {% if extra.community_have %}
-                <span class="text-xs text-ink-400">💿 {{ extra.community_have }} tienen</span>
-                {% endif %}
-                {% if extra.community_want %}
-                <span class="text-xs text-ink-400">🔖 {{ extra.community_want }} quieren</span>
-                {% endif %}
+                {% if extra.community_have %}<span class="text-xs text-ink-400">💿 {{ extra.community_have }} tienen</span>{% endif %}
+                {% if extra.community_want %}<span class="text-xs text-ink-400">🔖 {{ extra.community_want }} quieren</span>{% endif %}
             </div>
             {% endif %}
 
             <!-- Score personal -->
             {% if album.score %}
-            <div class="flex items-center gap-3 mb-4">
+            <div class="flex items-baseline gap-2 mt-5 justify-center md:justify-start">
                 <span class="font-serif text-4xl font-700 text-ink-800">{{ album.score }}</span>
                 <span class="text-ink-400 text-lg">/10</span>
-                <span class="text-xs text-ink-400">mi puntuacion</span>
+                <span class="text-xs text-ink-400 ml-1">mi puntuación</span>
             </div>
             {% endif %}
 
             {% if album.review %}
-            <blockquote class="border-l-2 border-cream-300 pl-4 text-ink-500 text-sm leading-relaxed italic mb-4">
+            <blockquote class="border-l-2 border-cream-300 pl-4 text-ink-500 text-sm leading-relaxed italic mt-4">
                 {{ album.review }}
             </blockquote>
             {% endif %}
 
             {% if fav_track %}
-            <div class="flex items-center gap-3 bg-amber-400 border border-amber-300 rounded-2xl px-4 py-3 mb-4">
+            <div class="flex items-center gap-3 bg-amber-400 border border-amber-300 rounded-2xl px-4 py-3 mt-4">
                 <span class="text-white text-xl flex-shrink-0">★</span>
                 <div class="min-w-0">
                     <p class="text-xs uppercase tracking-widest text-amber-800 mb-0.5">Canción favorita</p>
@@ -109,37 +122,46 @@
             </div>
             {% endif %}
 
-            {% if user %}
-            <div class="flex items-center gap-3 mt-2 flex-wrap">
+            <!-- Acciones: grilla en celular, fila en compu -->
+            <div class="grid grid-cols-2 gap-2 mt-6 md:flex md:flex-wrap md:items-center">
+                {% if user %}
                 <a href="/album/{{ album.id }}/edit"
-                    class="px-4 py-1.5 rounded-full text-sm font-medium bg-ink-800 text-cream-50 hover:bg-ink-700 transition-all">
-                    Editar
+                    class="flex items-center justify-center px-4 py-2.5 md:py-1.5 rounded-xl md:rounded-full text-sm font-medium bg-ink-800 text-cream-50 hover:bg-ink-700 transition-all">
+                    ✎ Editar
                 </a>
-                <form action="/perfil/toggle" method="POST">
+                {% endif %}
+                {% if album.discogs_url %}
+                <a href="{{ album.discogs_url }}" target="_blank" rel="noopener"
+                    class="flex items-center justify-center gap-1.5 px-4 py-2.5 md:py-1.5 rounded-xl md:rounded-full text-sm border border-cream-300 text-ink-500 hover:bg-cream-200 transition-all {% if not user %}col-span-2{% endif %}">
+                    Discogs ↗
+                </a>
+                {% endif %}
+                {% if user %}
+                <form action="/perfil/toggle" method="POST" class="contents">
                     <input type="hidden" name="type" value="album" />
                     <input type="hidden" name="item_id" value="{{ album.id }}" />
                     <input type="hidden" name="redirect_to" value="/album/{{ album.id }}" />
                     <button type="submit"
-                        class="flex items-center gap-1.5 text-sm px-3 py-1 rounded-full border transition-all
+                        class="flex items-center justify-center gap-1.5 text-sm px-3 py-2.5 md:py-1.5 rounded-xl md:rounded-full border transition-all
                         {% if is_featured %}bg-amber-100 border-amber-300 text-amber-700 hover:bg-amber-200{% else %}border-cream-300 text-ink-400 hover:border-amber-300 hover:text-amber-600{% endif %}">
-                        ★ {% if is_featured %}En perfil{% else %}Agregar al perfil{% endif %}
+                        ★ {% if is_featured %}En perfil{% else %}Al perfil{% endif %}
                     </button>
                 </form>
                 <button id="lastListenedBtn" onclick="toggleLastListened()"
-                    class="flex items-center gap-1.5 text-sm px-3 py-1 rounded-full border transition-all border-cream-300 text-ink-400 hover:border-emerald-400 hover:text-emerald-600">
-                    🎧 Estoy escuchando
+                    class="flex items-center justify-center gap-1.5 text-sm px-3 py-2.5 md:py-1.5 rounded-xl md:rounded-full border transition-all border-cream-300 text-ink-400 hover:border-emerald-400 hover:text-emerald-600">
+                    🎧 Escuchando
                 </button>
                 <button onclick="toggleAlbumChat()"
-                    class="flex items-center gap-1.5 text-sm px-3 py-1 rounded-full border transition-all border-cream-300 text-ink-400 hover:border-purple-400 hover:text-purple-600">
+                    class="flex items-center justify-center gap-1.5 text-sm px-3 py-2.5 md:py-1.5 rounded-xl md:rounded-full border transition-all border-cream-300 text-ink-400 hover:border-purple-400 hover:text-purple-600 {% if album.discogs_url %}col-span-2{% endif %}">
                     🤖 Resumen del disco
                 </button>
                 <a href="/album/{{ album.id }}/delete"
                     onclick="return confirm('Eliminar este album?')"
-                    class="text-sm text-ink-300 hover:text-red-400 transition-all">
-                    Eliminar
+                    class="col-span-2 text-center text-xs text-ink-300 hover:text-red-400 transition-all py-2 md:ml-2">
+                    Eliminar disco
                 </a>
+                {% endif %}
             </div>
-            {% endif %}
 
             {% if user %}
             <script>
