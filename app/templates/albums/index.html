@@ -79,6 +79,23 @@ html.lenis, html.lenis body { height:auto; }
 .spot-word { display:inline-block; white-space:nowrap; overflow:hidden; vertical-align:top; padding-bottom:.08em; }
 .spot-letter { display:inline-block; will-change:transform; }
 
+/* CD: disco plateado con la tapa impresa y el agujero del centro */
+.sleeve .vinyl.media-cd, .sp-vinyl.media-cd {
+    background:radial-gradient(circle, #e9e9ec 0 9%, #bfc3c8 9.5% 14%, transparent 14.5%),
+               conic-gradient(from 30deg, #ececef, #c8ccd1, #f1e4ee, #d9ece4, #ececef, #c5c9ce, #efe2ec, #ececef); }
+.sleeve .vinyl.media-cd img, .sp-vinyl.media-cd img { inset:16%; width:68%; height:68%; opacity:.92; }
+.media-cd .cd-hole { position:absolute; inset:45%; border-radius:9999px; background:#141311; box-shadow:0 0 0 3px rgba(255,255,255,.75); }
+
+/* Casete: carcasa con la tapa en la etiqueta y dos ruedas que giran */
+.sleeve .vinyl.media-cassette, .sp-vinyl.media-cassette { top:22%; bottom:auto; height:56%; border-radius:7%; background:#2a2926;
+    display:flex; flex-direction:column; gap:7%; padding:6% 7%; }
+.sp-vinyl.media-cassette { bottom:22%; height:auto; }
+.media-cassette .cas-label { flex:1; min-height:0; border-radius:5%; overflow:hidden; background:#f4efe6; }
+.sleeve .vinyl.media-cassette img, .sp-vinyl.media-cassette img { position:static; inset:auto; width:100%; height:100%; border-radius:0; object-fit:cover; }
+.media-cassette .cas-window { height:36%; margin:0 16%; border-radius:999px; background:#111; display:flex; align-items:center; justify-content:space-around; }
+.media-cassette .reel { width:24%; aspect-ratio:1; border-radius:50%; border:2px solid #ddd; background:repeating-conic-gradient(#ddd 0 25deg, #666 25deg 60deg); }
+@media (hover:hover) { .sleeve:hover .vinyl.media-cassette { transform:translateX(24%); } }
+
 /* Resplandor del color de la tapa */
 .glow { filter:blur(18px) saturate(1.4); opacity:.55; transform:translateY(10px) scale(.92); pointer-events:none; }
 html.dark .glow { opacity:.45; }
@@ -86,6 +103,20 @@ html.dark .glow { opacity:.45; }
 {% endblock %}
 
 {% block content %}
+{# Soporte que asoma de la funda según el formato: CD, casete o vinilo #}
+{% macro media_kind(fmt) -%}
+{%- set f = (fmt or '') | lower -%}
+{{ 'cassette' if 'cass' in f else ('cd' if 'cd' in f else 'vinyl') }}
+{%- endmacro %}
+{% macro media_inner(kind, cover) -%}
+{%- if kind == 'cassette' -%}
+<div class="cas-label">{% if cover %}<img src="{{ cover }}" alt="" loading="lazy">{% endif %}</div><div class="cas-window"><span class="reel"></span><span class="reel"></span></div>
+{%- elif kind == 'cd' -%}
+{% if cover %}<img src="{{ cover }}" alt="" loading="lazy">{% endif %}<span class="cd-hole"></span>
+{%- else -%}
+{% if cover %}<img src="{{ cover }}" alt="" loading="lazy">{% endif %}
+{%- endif -%}
+{%- endmacro %}
 {% set showcase = recent and not q and filter == 'all' and not fmt %}
 
 {% if showcase and intro_covers %}
@@ -232,9 +263,8 @@ async function clearLastListened() {
         <div id="spotStage" class="flex-shrink-0" style="perspective:1200px">
             <div id="spotDisc" class="relative w-[46vmin] max-w-[360px] aspect-square" style="transform-style:preserve-3d">
                 <div id="spotVinylSlide" class="absolute" style="inset:3%; transform:translateX(42%)" aria-hidden="true">
-                    <div id="spotVinyl" class="sp-vinyl absolute inset-0 rounded-full">
-                        <img src="{{ spotlight.cover_url }}" alt="">
-                    </div>
+                    {% set spot_kind = media_kind(spotlight.format_type) %}
+                    <div id="spotVinyl" class="sp-vinyl media-{{ spot_kind }} absolute inset-0 rounded-full">{{ media_inner(spot_kind, spotlight.cover_url) }}</div>
                 </div>
                 <img id="spotCover" src="{{ spotlight.cover_url }}" alt="{{ spotlight.title }}" class="relative w-full h-full object-cover rounded-xl shadow-2xl">
             </div>
@@ -394,7 +424,8 @@ async function clearLastListened() {
     <a href="/album/{{ album.id }}" class="reveal group block">
         <div class="sleeve relative isolate">
             {% if album.cover_url %}<img src="{{ album.cover_url }}" alt="" aria-hidden="true" class="glow absolute inset-0 w-full h-full object-cover -z-10" loading="lazy">{% endif %}
-            <div class="vinyl" aria-hidden="true">{% if album.cover_url %}<img src="{{ album.cover_url }}" alt="" loading="lazy">{% endif %}</div>
+            {% set kind = media_kind(album.format_type) %}
+            <div class="vinyl media-{{ kind }}" aria-hidden="true">{{ media_inner(kind, album.cover_url) }}</div>
             <div class="relative z-10 aspect-square rounded-xl overflow-hidden bg-cream-200 shadow-md group-hover:shadow-xl transition-all">
                 {% if album.cover_url %}
                 <img src="{{ album.cover_url }}" alt="{{ album.title }}" class="w-full h-full object-cover" loading="lazy"
@@ -537,7 +568,8 @@ async function clearLastListened() {
             `<span class="spot-word">${[...word].map((c) => `<span class="spot-letter">${escChar(c)}</span>`).join('')}</span>`).join(' ');
 
         // El vinilo gira siempre, el scroll solo lo saca de la funda
-        gsap.to('#spotVinyl', { rotate: 360, duration: 5, ease: 'none', repeat: -1 });
+        const spin = document.querySelector('#spotVinyl.media-cassette') ? '#spotVinyl .reel' : '#spotVinyl';
+        gsap.to(spin, { rotate: 360, duration: 5, ease: 'none', repeat: -1 });
 
         // La tapa arranca en el centro de la pantalla, donde terminó la intro
         const toCenter = () => {
