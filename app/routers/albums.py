@@ -1,5 +1,6 @@
 import json
 import hashlib
+import unicodedata
 import random
 import asyncio
 from datetime import datetime, timezone, date
@@ -15,7 +16,7 @@ from app.models.featured import FeaturedItem
 from app.models.format_type import FormatType
 from app.models.user import User
 from app.auth import get_current_user
-from app.services.discogs import sync_collection, search_discogs, fetch_release_details, search_by_barcode
+from app.services.discogs import sync_collection, search_discogs, fetch_release_details, search_by_barcode, fetch_collection_value
 from app.models.favorite_track import FavoriteTrack
 from app.models.user import User
 from app.models.crate import Crate
@@ -26,6 +27,53 @@ def _get_user_obj(username: str, db: Session):
 
 router    = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
+
+
+MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio",
+         "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"]
+
+
+def _group_key(album, sort: str) -> str:
+    """Título del separador de la grilla según el orden elegido."""
+    if sort in ("year_desc", "year_asc"):
+        return f"{album.year // 10 * 10}s" if album.year else "Sin año"
+    if sort == "added":
+        return f"{MESES[album.created_at.month - 1]} {album.created_at.year}" if album.created_at else "Sin fecha"
+    if sort == "score":
+        return f"{album.score}/10" if album.score else "Sin puntaje"
+    text = (album.title if sort == "title" else album.artist) or ""
+    # Primera letra sin tildes ni signos: "¡Yeah" va en Y, "Último" en U
+    text = unicodedata.normalize("NFD", text)
+    first = next((c for c in text if c.isalnum()), "#")
+    return first.upper() if first.isalpha() else "#"
+
+
+def _pick_spotlight(albums_with_cover, user_obj):
+    """Disco destacado de la Colección: cada visita elige al azar uno de estos criterios."""
+    if not albums_with_cover:
+        return None, ""
+    options = [lambda: (random.choice(albums_with_cover), "Un disco al azar de tu colección")]
+
+    last = user_obj.last_listened if user_obj and user_obj.last_listened and user_obj.last_listened.cover_url else None
+    listened = sorted((a for a in albums_with_cover if a.listened_date), key=lambda a: a.listened_date, reverse=True)
+    if last or listened:
+        options.append(lambda: (last or random.choice(listened[:5]), "Escuchado hace poco"))
+
+    by_decade = {}
+    for a in albums_with_cover:
+        if a.year:
+            by_decade.setdefault(a.year // 10 * 10, []).append(a)
+    if by_decade:
+        def _decade():
+            d = random.choice(list(by_decade))
+            return random.choice(by_decade[d]), f"Un viaje a los {d}s"
+        options.append(_decade)
+
+    favorites = [a for a in albums_with_cover if a.score and a.score >= 8]
+    if favorites:
+        options.append(lambda: (random.choice(favorites), "Uno de tus favoritos"))
+
+    return random.choice(options)()
 
 
 SORT_OPTIONS = {
@@ -112,6 +160,24 @@ async def gallery(request: Request, q: str = None, filter: str = "all", fmt: str
 
     format_types = db.query(FormatType).order_by(FormatType.name).all()
 
+    # Secciones animadas de la vista general. Se arman con los discos ya cargados,
+    # sin consultas extra: la base está en Railway y cada consulta suma ~0,2 s.
+    recent, spotlight, intro_covers, decade_panels = [], None, [], []
+    spotlight_label = ""
+    if not q and filter == "all" and not fmt:
+        epoch = datetime.min.replace(tzinfo=timezone.utc)
+        with_cover = sorted((a for a in albums if a.cover_url), key=lambda a: a.created_at or epoch, reverse=True)
+        recent       = with_cover[:8]
+        intro_covers = [a.cover_url for a in with_cover[:60]]
+        spotlight, spotlight_label = _pick_spotlight(with_cover, user_obj)
+        decade_map = {}
+        for a in sorted((a for a in with_cover if a.year), key=lambda a: (-(a.score or 0), a.artist)):
+            d = decade_map.setdefault(a.year // 10 * 10, {"count": 0, "covers": []})
+            d["count"] += 1
+            if len(d["covers"]) < 4:
+                d["covers"].append(a.cover_url)
+        decade_panels = [{"label": f"{k}s", **v} for k, v in sorted(decade_map.items())]
+
     most_recent_id = (
         db.query(Album.id)
         .filter(Album.deleted_at == None)
@@ -137,6 +203,82 @@ async def gallery(request: Request, q: str = None, filter: str = "all", fmt: str
         "stats":        stats,
         "format_types": format_types,
         "most_recent_id": most_recent_id,
+        "recent":       recent,
+        "spotlight":    spotlight,
+        "spotlight_label": spotlight_label,
+        "intro_covers": intro_covers,
+        "decade_panels": decade_panels,
+        "group_keys":   {a.id: _group_key(a, sort) for a in albums},
+    })
+
+
+@router.get("/estadisticas", response_class=HTMLResponse)
+async def stats_page(request: Request, db: Session = Depends(get_db)):
+    """Valor de la colección según Discogs, totales y discos más buscados."""
+    username = get_current_user(request)
+    if not username:
+        return RedirectResponse(url="/login", status_code=302)
+    user_obj = _get_user_obj(username, db)
+    if not user_obj:
+        return RedirectResponse(url="/login", status_code=302)
+
+    albums = db.query(Album).filter(
+        Album.deleted_at == None, Album.user_id == user_obj.id, Album.owned == True,
+    ).all()
+
+    # La cuenta de Discogs configurada es la del admin
+    value = await fetch_collection_value() if user_obj.is_admin else None
+
+    # Barra de valor: dónde cae el valor medio entre el mínimo y el máximo
+    def _money(txt):
+        try:
+            return float("".join(c for c in (txt or "") if c.isdigit() or c == "."))
+        except ValueError:
+            return None
+    if value:
+        lo, med, hi = _money(value["minimum"]), _money(value["median"]), _money(value["maximum"])
+        value["median_pct"] = round((med - lo) / (hi - lo) * 100) if lo is not None and med is not None and hi and hi > lo else 50
+
+    # Más recientes primero: las tapas de cada grupo son las últimas que sumaste
+    albums.sort(key=lambda a: a.created_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+
+    def _group(key_fn):
+        groups = {}
+        for a in albums:
+            g = groups.setdefault(key_fn(a), {"count": 0, "covers": []})
+            g["count"] += 1
+            if a.cover_url and len(g["covers"]) < 4:
+                g["covers"].append(a.cover_url)
+        return groups
+
+    def _top(groups):
+        return sorted(groups.items(), key=lambda kv: kv[1]["count"], reverse=True)
+
+    genres  = _group(lambda a: a.genre.split(",")[0].strip() if a.genre else "Sin género")
+    formats = _group(lambda a: a.format_type or "Sin formato")
+    decades = _group(lambda a: f"{a.year // 10 * 10}s" if a.year else "Sin año")
+    decades_sorted = sorted(decades.items(), key=lambda kv: (kv[0] == "Sin año", kv[0]))
+
+    mosaic = [a.cover_url for a in albums if a.cover_url][:24]
+
+    # Joyitas: más gente lo busca que lo tiene
+    gems = sorted(
+        [a for a in albums if a.discogs_want and a.discogs_have],
+        key=lambda a: a.discogs_want / a.discogs_have,
+        reverse=True,
+    )[:9]
+
+    return templates.TemplateResponse("albums/stats.html", {
+        "request":       request,
+        "user":          username,
+        "total":         len(albums),
+        "value":         value,
+        "is_admin":      user_obj.is_admin,
+        "mosaic":        mosaic,
+        "genres":        _top(genres)[:8],
+        "decades":       decades_sorted,
+        "formats":       _top(formats)[:6],
+        "gems":          gems,
     })
 
 

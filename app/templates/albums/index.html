@@ -16,79 +16,168 @@
     100% { opacity: 1; transform: scale(1) rotate(0deg); }
 }
 .quiz-overlay-icon { animation: revealPop 0.5s ease-out forwards; }
+
+/* Portada */
+.glass-btn { background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.22); color:#fff; backdrop-filter:blur(6px); transition:background .2s; }
+.glass-btn:hover { background:rgba(255,255,255,.22); }
+.hero-primary { background:#f9f3e8; color:#252320; transition:background .2s; }
+.hero-primary:hover { background:#fff; }
+.more-menu summary { list-style:none; }
+.chip-row { scrollbar-width:none; }
+.chip-row::-webkit-scrollbar { display:none; }
+.more-menu summary::-webkit-details-marker { display:none; }
+
+/* Grilla: el vinilo asoma de la funda */
+.sleeve .vinyl { position:absolute; top:4%; left:4%; width:92%; height:92%; border-radius:9999px;
+    background:repeating-radial-gradient(circle, #151515 0 2px, #222 2px 4px);
+    box-shadow:0 4px 14px rgba(0,0,0,.35); transition:transform .45s ease; }
+.sleeve .vinyl img { position:absolute; inset:34%; width:32%; height:32%; border-radius:9999px; object-fit:cover; }
+@media (hover:hover) { .sleeve:hover .vinyl { transform:translateX(24%) rotate(35deg); } }
+/* Al pasar el mouse el disco se levanta un poco más de la batea */
+@media (hover:hover) {
+    html.js-reveal .reveal.done { transition:transform .35s ease; transition-delay:0ms; }
+    html.js-reveal .reveal.done:hover { transform:perspective(900px) rotateX(8deg) translateY(-8px) scale(1.03); }
+}
+/* Carrusel de recién llegados: gira solo, se frena al pasar el mouse o tocarlo */
+.marquee { -webkit-mask-image:linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); mask-image:linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); }
+.marquee-track { animation:marquee 40s linear infinite; }
+.marquee:hover .marquee-track, .marquee:active .marquee-track { animation-play-state:paused; }
+@keyframes marquee { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+
+/* Efectos al bajar: los discos aparecen subiendo, los separadores entran de costado */
+/* Efecto batea: el disco arranca acostado hacia atrás, como dentro de un cajón, y se levanta hasta quedar de frente */
+.js-reveal .reveal { opacity:0; transform-origin:50% 100%;
+    transform:perspective(900px) rotateX(62deg) translateY(50px) scale(.86);
+    transition:opacity .5s ease, transform .9s cubic-bezier(.16,.84,.3,1.12); transition-delay:var(--d, 0ms); }
+.js-reveal .reveal-side { opacity:0; transform:translateX(-24px); transition:opacity .6s ease, transform .6s ease; }
+.js-reveal .reveal.in, .js-reveal .reveal-side.in { opacity:1; transform:none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .marquee-track { animation:none; }
+    .js-reveal .reveal, .js-reveal .reveal-side { opacity:1; transform:none; transition:none; }
+}
+
+/* Secciones de pantalla completa (scroll animado) */
+body { overflow-x:clip; }
+.bleed { width:100vw; margin-left:calc(50% - 50vw); }
+.screen { height:calc(100svh - var(--nav-h, 64px)); min-height:520px; }
+.sp-vinyl { background:repeating-radial-gradient(circle, #151515 0 2px, #222 2px 4px); box-shadow:0 10px 40px rgba(0,0,0,.5); }
+.sp-vinyl img { position:absolute; inset:34%; width:32%; height:32%; border-radius:9999px; object-fit:cover; }
+
+/* Scroll suave (Lenis) */
+html.lenis, html.lenis body { height:auto; }
+.lenis.lenis-smooth { scroll-behavior:auto !important; }
+.lenis.lenis-stopped { overflow:hidden; }
+
+/* Intro: filas de tapas en movimiento (la fila va dos veces para que el giro no tenga corte) */
+.intro-row { animation:marquee 80s linear infinite; will-change:transform; }
+#intro.paused .intro-row { animation-play-state:paused; }
+@media (prefers-reduced-motion: reduce) { .intro-row { animation:none; } }
+
+/* Disco destacado */
+.spot-giant { -webkit-text-stroke:1px rgba(255,255,255,.16); color:transparent; }
+.spot-word { display:inline-block; white-space:nowrap; overflow:hidden; vertical-align:top; padding-bottom:.08em; }
+.spot-letter { display:inline-block; will-change:transform; }
+
+/* Resplandor del color de la tapa */
+.glow { filter:blur(18px) saturate(1.4); opacity:.55; transform:translateY(10px) scale(.92); pointer-events:none; }
+html.dark .glow { opacity:.45; }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="flex items-start justify-between mb-6 gap-4 flex-wrap">
-    <div>
-        <h1 class="font-serif text-3xl font-700 text-ink-800 tracking-tight">Coleccion de {{ user_obj.display_name or user }}</h1>
-        <p class="text-ink-400 text-sm mt-1">{{ total }} discos registrados</p>
-    </div>
-    <div class="flex items-center gap-2 flex-wrap">
-        <div class="flex items-center gap-1 border border-cream-300 rounded-xl overflow-hidden">
-            <button onclick="openCollectionShareModal()"
-                class="flex items-center gap-1.5 px-3 py-2 text-sm font-500 text-ink-600 hover:bg-cream-200 transition-all">
-                🔗 Compartir
-            </button>
-            <button id="col-privacy-btn" onclick="toggleCollectionPrivacy(this)"
-                data-public="{{ 'true' if user_obj.collection_public else 'false' }}"
-                title="{{ 'Pública — click para privatizar' if user_obj.collection_public else 'Privada — click para hacer pública' }}"
-                class="px-3 py-2 text-sm border-l border-cream-300 hover:bg-cream-200 transition-all flex items-center justify-center w-10">
-                {{ '🌐' if user_obj.collection_public else '🔒' }}
-            </button>
+{% set showcase = recent and not q and filter == 'all' and not fmt %}
+
+{% if showcase and intro_covers %}
+<!-- Intro: el mosaico hace zoom hasta una sola tapa -->
+<section id="intro" class="bleed screen relative overflow-hidden -mt-8 mb-8" style="background:#141311">
+    <!-- Filas de tapas que se deslizan solas, cada una a otra velocidad y alternando el sentido -->
+    {% set n = intro_covers | length %}
+    <div id="introGrid" class="absolute flex flex-col justify-center gap-2" style="inset:-10%; opacity:.35; transform:scale(1.6)" aria-hidden="true">
+        {% for r in range(7) %}
+        <div class="intro-row flex w-max" style="animation-duration:{{ 70 + (r * 17) % 45 }}s;{% if r is odd %} animation-direction:reverse;{% endif %}">
+            {% for i in range(24) %}
+            <img src="{{ intro_covers[(r * 9 + i % 12) % n] }}" alt="" class="w-28 h-28 sm:w-36 sm:h-36 mr-2 object-cover rounded-md flex-shrink-0" loading="lazy">
+            {% endfor %}
         </div>
-        <button onclick="openRandomModal()"
-            class="px-4 py-2 rounded-xl text-sm font-500 bg-amber-500 hover:bg-amber-400 text-white transition-all shadow-sm">
-            🎲 Disco aleatorio
-        </button>
-        <button onclick="openQuiz()"
-            class="px-4 py-2 rounded-xl text-sm font-500 bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-sm">
-            🧠 Adivinar
-        </button>
-        {# <button onclick="openDuel()"
-            class="px-4 py-2 rounded-xl text-sm font-500 bg-purple-600 hover:bg-purple-500 text-white transition-all shadow-sm">
-            ⚔️ Duelo
-        </button>
-        <button onclick="openSlot()"
-            class="px-4 py-2 rounded-xl text-sm font-500 bg-pink-600 hover:bg-pink-500 text-white transition-all shadow-sm">
-            🎰 Tragamonedas
-        </button> #}
-        {% if is_own %}
-        <a href="/bateas"
-            class="px-4 py-2 rounded-xl text-sm font-500 border border-cream-300 text-ink-600 hover:bg-cream-200 transition-all">
-            📦 Bateas
-        </a>
-        <button onclick="document.getElementById('statsPanel').classList.toggle('hidden')"
-            class="px-4 py-2 rounded-xl text-sm font-500 border border-cream-300 text-ink-600 hover:bg-cream-200 transition-all">
-            📊 Estadísticas
-        </button>
-        <button onclick="document.getElementById('addModal').classList.remove('hidden')"
-            class="px-4 py-2 rounded-xl text-sm font-500 bg-ink-800 text-cream-50 hover:bg-ink-700 transition-all">
-            + Agregar disco
-        </button>
-        {% if user_obj and user_obj.is_admin %}
-        <form action="/sync/discogs" method="POST">
-            <button type="submit" class="px-4 py-2 rounded-xl text-sm font-500 border border-cream-300 text-ink-600 hover:bg-cream-200 transition-all">
-                ↻ Sync Discogs
-            </button>
-        </form>
-        {% endif %}
-        <form action="/sync/discogs-valores" method="POST">
-            <button type="submit" class="px-4 py-2 rounded-xl text-sm font-500 border border-cream-300 text-ink-600 hover:bg-cream-200 transition-all"
-                title="Actualiza precio y cantidad en venta de Discogs para tus discos (puede tardar)">
-                💰 Actualizar valores
-            </button>
-        </form>
-        {% endif %}
+        {% endfor %}
     </div>
-</div>
+    <div class="absolute inset-0" style="background:radial-gradient(circle at center, rgba(20,19,17,.15), rgba(20,19,17,.92) 75%)" aria-hidden="true"></div>
+    <div class="relative h-full flex flex-col items-center justify-center text-center text-white px-6">
+        <img id="introCover" src="{{ spotlight.cover_url if spotlight else intro_covers[0] }}" alt="" class="w-[52vmin] h-[52vmin] max-w-[400px] max-h-[400px] object-cover rounded-2xl shadow-2xl">
+        <div id="introText" class="mt-8">
+            <p class="text-xs uppercase tracking-[.3em] text-white/60">Bienvenido a la colección</p>
+            <h2 class="font-serif text-5xl sm:text-7xl font-700 mt-2">{{ total }} discos</h2>
+        </div>
+    </div>
+    <div id="introHint" class="absolute bottom-6 inset-x-0 text-center text-white/60 text-xs tracking-[.3em] uppercase opacity-0">Bajá ↓</div>
+</section>
+{% endif %}
+
+{% set mosaic = (albums | selectattr('cover_url') | map(attribute='cover_url') | list)[:24] %}
+<section class="relative isolate rounded-3xl mb-6 shadow-xl" style="background:#252320">
+    <div class="absolute inset-0 -z-10 overflow-hidden rounded-3xl" aria-hidden="true">
+        <div id="heroMosaic" class="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-1 scale-110 blur-[2px] opacity-60 will-change-transform">
+            {% for url in mosaic %}
+            <img src="{{ url }}" alt="" class="w-full aspect-square object-cover" loading="lazy">
+            {% endfor %}
+        </div>
+        <div class="absolute inset-0" style="background:linear-gradient(to top, rgba(0,0,0,.88), rgba(0,0,0,.45))"></div>
+    </div>
+
+    <div id="heroContent" class="px-6 py-10 sm:px-10 sm:py-14 text-white flex flex-col md:flex-row md:items-end md:justify-between gap-8">
+        <div class="text-center md:text-left">
+            <p class="text-xs uppercase tracking-[.25em] text-white/70">Colección de</p>
+            <h1 class="font-serif text-4xl sm:text-5xl font-700 mt-1">{{ user_obj.display_name or user }}</h1>
+            <p class="text-sm text-white/70 mt-2">{{ total }} discos registrados</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 w-full max-w-sm mx-auto md:mx-0 md:w-auto md:max-w-none md:flex md:items-center md:justify-end">
+            <button onclick="openRandomModal()" class="glass-btn px-4 py-2.5 rounded-xl text-sm font-500">🎲 Aleatorio</button>
+            <button onclick="openQuiz()" class="glass-btn px-4 py-2.5 rounded-xl text-sm font-500">🧠 Adivinar</button>
+            {% if is_own %}
+            <button onclick="document.getElementById('addModal').classList.remove('hidden')"
+                class="hero-primary col-span-2 md:order-last px-4 py-2.5 rounded-xl text-sm font-600 shadow-sm">+ Agregar disco</button>
+            {% endif %}
+            <button onclick="openCollectionShareModal()" class="glass-btn {% if not is_own %}col-span-2{% endif %} px-4 py-2.5 rounded-xl text-sm font-500">🔗 Compartir</button>
+            {% if is_own %}
+            <details class="more-menu relative">
+                <summary class="glass-btn px-4 py-2.5 rounded-xl text-sm font-500 cursor-pointer select-none text-center">Más ▾</summary>
+                <div class="absolute right-0 mt-2 w-56 bg-cream-50 border border-cream-200 rounded-2xl shadow-xl p-1.5 z-30 text-left">
+                    <a href="/estadisticas" class="block px-3 py-2 rounded-xl text-sm text-ink-600 hover:bg-cream-200 transition-all">📊 Estadísticas</a>
+                    <a href="/bateas" class="block px-3 py-2 rounded-xl text-sm text-ink-600 hover:bg-cream-200 transition-all">📦 Bateas</a>
+                    {% if user_obj and user_obj.is_admin %}
+                    <form action="/sync/discogs" method="POST">
+                        <button type="submit" class="w-full text-left px-3 py-2 rounded-xl text-sm text-ink-600 hover:bg-cream-200 transition-all">↻ Sync Discogs</button>
+                    </form>
+                    {% endif %}
+                    <form action="/sync/discogs-valores" method="POST">
+                        <button type="submit" class="w-full text-left px-3 py-2 rounded-xl text-sm text-ink-600 hover:bg-cream-200 transition-all"
+                            title="Actualiza precio y cantidad en venta de Discogs para tus discos (puede tardar)">💰 Actualizar valores</button>
+                    </form>
+                </div>
+            </details>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Privacidad: icono en la esquina -->
+    <button id="col-privacy-btn" onclick="toggleCollectionPrivacy(this)"
+        data-public="{{ 'true' if user_obj.collection_public else 'false' }}"
+        title="{{ 'Pública — click para privatizar' if user_obj.collection_public else 'Privada — click para hacer pública' }}"
+        class="glass-btn absolute top-4 right-4 w-9 h-9 rounded-full text-sm flex items-center justify-center">
+        {{ '🌐' if user_obj.collection_public else '🔒' }}
+    </button>
+</section>
 
 <!-- Último escuchado + Recomendación: side by side en desktop -->
 <div class="flex flex-col md:flex-row gap-3 mb-6">
 
 {% if user_obj and user_obj.last_listened %}
-<a href="/album/{{ user_obj.last_listened.id }}" class="flex items-center gap-3 flex-1 bg-gradient-to-r from-emerald-50 to-cream-100 border border-emerald-200 rounded-2xl p-3 hover:shadow-md transition-all group min-w-0">
+<a href="/album/{{ user_obj.last_listened.id }}" class="relative isolate overflow-hidden flex items-center gap-3 flex-1 bg-cream-100 border border-cream-200 rounded-2xl p-3 hover:shadow-md transition-all group min-w-0">
+    {% if user_obj.last_listened.cover_url %}
+    <div class="absolute inset-0 -z-10 bg-cover bg-center blur-2xl opacity-30 scale-125" style="background-image:url('{{ user_obj.last_listened.cover_url }}')" aria-hidden="true"></div>
+    {% endif %}
     <div class="w-12 h-12 rounded-xl overflow-hidden bg-cream-200 flex-shrink-0 shadow-sm">
         {% if user_obj.last_listened.cover_url %}
         <img src="{{ user_obj.last_listened.cover_url }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
@@ -97,7 +186,7 @@
         {% endif %}
     </div>
     <div class="min-w-0 flex-1">
-        <p class="text-xs uppercase tracking-widest text-emerald-600 mb-0.5">🎧 Último escuchado</p>
+        <p class="text-xs uppercase tracking-widest text-ink-400 mb-0.5">🎧 Último escuchado</p>
         <p class="text-sm font-600 text-ink-800 truncate">{{ user_obj.last_listened.title }}</p>
         <p class="text-xs text-ink-500 truncate">{{ user_obj.last_listened.artist }}</p>
     </div>
@@ -113,182 +202,233 @@ async function clearLastListened() {
 {% endif %}
 
 <!-- Recomendación del día -->
-<div id="recommendCard" class="flex items-center gap-3 flex-1 bg-gradient-to-r from-amber-50 to-pink-50 border border-amber-200 rounded-2xl p-3 hidden min-w-0">
+<div id="recommendCard" class="relative isolate overflow-hidden flex items-center gap-3 flex-1 bg-cream-100 border border-cream-200 rounded-2xl p-3 hidden min-w-0">
+    <div id="recommendBg" class="absolute inset-0 -z-10 bg-cover bg-center blur-2xl opacity-30 scale-125" aria-hidden="true"></div>
     <div id="recommendCover" class="w-12 h-12 rounded-xl overflow-hidden bg-cream-200 shadow-sm flex-shrink-0 flex items-center justify-center text-2xl">
         🎵
     </div>
     <div class="min-w-0 flex-1">
-        <p class="text-xs uppercase tracking-widest text-amber-600 mb-0.5">🌟 Recomendación del día</p>
+        <p class="text-xs uppercase tracking-widest text-ink-400 mb-0.5">Recomendación del día</p>
         <p id="recommendTitle" class="text-sm font-600 text-ink-800 truncate"></p>
         <p id="recommendArtist" class="text-xs text-ink-500 truncate"></p>
         <p id="recommendReason" class="text-xs text-ink-400 italic mt-0.5 line-clamp-1"></p>
     </div>
-    <a id="recommendLink" href="#" class="shrink-0 px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-white rounded-xl text-xs font-500 transition-all">
+    <a id="recommendLink" href="#" class="shrink-0 px-3 py-1.5 bg-ink-800 hover:bg-ink-700 text-cream-50 rounded-xl text-xs font-500 transition-all">
         Ver →
     </a>
 </div>
 
 </div>
 
-<!-- Panel de estadísticas -->
-<div id="statsPanel" class="hidden mb-6 bg-cream-100 border border-cream-200 rounded-2xl p-5">
-    <p class="text-xs uppercase tracking-widest text-ink-400 mb-4">Estadísticas de la colección</p>
-
-    <!-- Totales rápidos -->
-    <div class="grid grid-cols-3 gap-3 mb-5">
-        <div class="bg-white rounded-xl p-3 text-center border border-cream-200">
-            <p class="font-serif text-2xl font-700 text-ink-800">{{ stats.owned }}</p>
-            <p class="text-xs text-ink-400 mt-0.5">En colección</p>
-        </div>
-        <div class="bg-white rounded-xl p-3 text-center border border-cream-200">
-            <p class="font-serif text-2xl font-700 text-ink-800">{{ stats.listened }}</p>
-            <p class="text-xs text-ink-400 mt-0.5">Escuchados</p>
-        </div>
-        <div class="bg-white rounded-xl p-3 text-center border border-cream-200">
-            <p class="font-serif text-2xl font-700 text-ink-800">{{ stats.wishlist }}</p>
-            <p class="text-xs text-ink-400 mt-0.5">Wishlist</p>
-        </div>
+{% if showcase and spotlight %}
+<!-- Disco destacado: título gigante que pasa detrás, tapa en 3D y vinilo girando -->
+<section id="spotlight" class="bleed screen relative overflow-hidden mb-8 text-white" style="background:#141311">
+    <div class="absolute inset-0 bg-cover bg-center blur-3xl opacity-25 scale-125" style="background-image:url('{{ spotlight.cover_url }}')" aria-hidden="true"></div>
+    <div id="spotGiant" class="spot-giant absolute top-1/2 -translate-y-1/2 left-0 whitespace-nowrap font-serif font-700 leading-none text-[26vw] md:text-[18vw] select-none pointer-events-none" aria-hidden="true">
+        {{ spotlight.title }} · {{ spotlight.artist }} · {{ spotlight.title }} · {{ spotlight.artist }} ·
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        <!-- Por formato -->
-        {% if fmt_counts %}
-        <div>
-            <p class="text-xs uppercase tracking-widest text-ink-400 mb-3">Por formato</p>
-            <div class="space-y-2">
-                {% for f, count in fmt_counts.items() %}
-                <div class="flex items-center gap-2">
-                    <div class="flex-1 bg-cream-200 rounded-full h-1.5 overflow-hidden">
-                        <div class="h-full bg-ink-700 rounded-full" style="width:{{ (count / total * 100)|round|int }}%"></div>
+    <div class="relative h-full max-w-6xl mx-auto px-6 flex flex-col md:flex-row-reverse items-center justify-center gap-8 md:gap-16">
+        <div id="spotStage" class="flex-shrink-0" style="perspective:1200px">
+            <div id="spotDisc" class="relative w-[46vmin] max-w-[360px] aspect-square" style="transform-style:preserve-3d">
+                <div id="spotVinylSlide" class="absolute" style="inset:3%; transform:translateX(42%)" aria-hidden="true">
+                    <div id="spotVinyl" class="sp-vinyl absolute inset-0 rounded-full">
+                        <img src="{{ spotlight.cover_url }}" alt="">
                     </div>
-                    <span class="text-xs text-ink-500 w-16 truncate">{{ f }}</span>
-                    <span class="text-xs font-600 text-ink-700 w-6 text-right">{{ count }}</span>
                 </div>
-                {% endfor %}
+                <img id="spotCover" src="{{ spotlight.cover_url }}" alt="{{ spotlight.title }}" class="relative w-full h-full object-cover rounded-xl shadow-2xl">
             </div>
         </div>
-        {% endif %}
 
-        <!-- Por género -->
-        {% if genre_counts %}
-        <div>
-            <p class="text-xs uppercase tracking-widest text-ink-400 mb-3">Por género (top 10)</p>
-            <div class="space-y-2">
-                {% set max_genre = genre_counts.values()|list|first %}
-                {% for genre, count in genre_counts.items() %}
-                <div class="flex items-center gap-2">
-                    <div class="flex-1 bg-cream-200 rounded-full h-1.5 overflow-hidden">
-                        <div class="h-full bg-amber-600 rounded-full" style="width:{{ (count / max_genre * 100)|round|int }}%"></div>
-                    </div>
-                    <span class="text-xs text-ink-500 w-24 truncate">{{ genre }}</span>
-                    <span class="text-xs font-600 text-ink-700 w-6 text-right">{{ count }}</span>
-                </div>
-                {% endfor %}
+        <div class="text-center md:text-left max-w-md">
+            <p class="sp-line text-xs uppercase tracking-[.3em] text-white/60">{{ spotlight_label }}</p>
+            <h2 class="font-serif text-4xl sm:text-6xl font-700 mt-3 leading-tight text-balance"><span id="spotTitle">{{ spotlight.title }}</span></h2>
+            <p class="sp-line text-lg text-white/80 mt-2">{{ spotlight.artist }}</p>
+            <div class="sp-line flex flex-wrap gap-2 mt-6 justify-center md:justify-start">
+                {% if spotlight.year %}<span class="glass-btn px-3 py-1 rounded-full text-xs">{{ spotlight.year }}</span>{% endif %}
+                {% if spotlight.format_type %}<span class="glass-btn px-3 py-1 rounded-full text-xs">{{ spotlight.format_type }}</span>{% endif %}
+                {% if spotlight.score %}<span class="hero-primary px-3 py-1 rounded-full text-xs font-700">{{ spotlight.score }}/10</span>{% endif %}
+            </div>
+            <div class="sp-line flex flex-wrap gap-2 mt-8 justify-center md:justify-start">
+                <button data-listen data-artist="{{ spotlight.artist }}" data-title="{{ spotlight.title }}" data-cover="{{ spotlight.cover_url }}"
+                    class="hero-primary px-5 py-2.5 rounded-xl text-sm font-600">▶ Escuchar</button>
+                <a href="/album/{{ spotlight.id }}" class="glass-btn px-5 py-2.5 rounded-xl text-sm font-600">Ver disco →</a>
             </div>
         </div>
-        {% endif %}
     </div>
-</div>
+</section>
+{% endif %}
+
+{% if showcase and decade_panels | length > 1 %}
+<!-- Décadas: al bajar, la sección se mueve de costado -->
+<section id="decades" class="bleed screen relative overflow-x-auto overflow-y-hidden mb-8" style="background:#141311">
+    <p class="absolute top-6 inset-x-0 text-center text-white/60 text-xs uppercase tracking-[.3em]">Tu colección por década</p>
+    <div id="decadeTrack" class="h-full flex items-center gap-6 md:gap-8 px-[10vw] w-max">
+        {% for d in decade_panels %}
+        <div class="relative w-[78vw] sm:w-[60vw] md:w-[42vw] h-[64%] flex-shrink-0 rounded-3xl overflow-hidden shadow-2xl">
+            <div class="absolute inset-0 grid grid-cols-2 grid-rows-2" aria-hidden="true">
+                {% for i in range(4) %}
+                <img src="{{ d.covers[i % d.covers | length] }}" alt="" class="decade-img w-full h-full object-cover" loading="lazy">
+                {% endfor %}
+            </div>
+            <div class="absolute inset-0" style="background:linear-gradient(to top, rgba(0,0,0,.88), rgba(0,0,0,.1) 60%)" aria-hidden="true"></div>
+            <div class="absolute bottom-0 inset-x-0 p-6 md:p-8 text-white">
+                <p class="font-serif text-6xl md:text-8xl font-700 leading-none">{{ d.label }}</p>
+                <p class="text-white/70 mt-2">{{ d.count }} disco{{ 's' if d.count != 1 }}</p>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
 
 <!-- Filtros y busqueda -->
+<!-- Solo el buscador queda fijo al bajar; pegado al menú, de borde a borde -->
+<div id="searchBar" class="sticky z-20 -mx-6 px-6 py-3 mb-4 bg-cream-50 border-b border-cream-200" style="top:var(--nav-h, 64px)">
+    <form action="/" method="GET" class="relative max-w-2xl mx-auto">
+        <input type="text" name="q" value="{{ q }}" placeholder="Buscar artista o álbum..."
+            class="w-full bg-cream-100 border border-cream-200 rounded-full pl-5 pr-28 py-2.5 text-sm text-ink-800 focus:outline-none focus:ring-2 focus:ring-cream-400 transition-all" />
+        <input type="hidden" name="filter" value="{{ filter }}" />
+        <input type="hidden" name="fmt" value="{{ fmt }}" />
+        <input type="hidden" name="sort" value="{{ sort }}" />
+        <button type="submit" class="absolute right-1 top-1 bottom-1 px-5 rounded-full bg-ink-800 text-cream-50 text-sm font-500 hover:bg-ink-700 transition-all">Buscar</button>
+    </form>
+</div>
+
+<!-- Filtros: cada fila se desliza de costado en el celular -->
 <div class="flex flex-col gap-3 mb-6">
-    <div class="flex items-center gap-3 flex-wrap">
-        <form action="/" method="GET" class="flex gap-2 flex-1 min-w-[200px]">
-            <input type="text" name="q" value="{{ q }}" placeholder="Buscar artista o album..."
-                class="flex-1 bg-white border border-cream-200 rounded-xl px-4 py-2 text-sm text-ink-800 focus:outline-none focus:ring-2 focus:ring-cream-400 transition-all" />
-            <input type="hidden" name="filter" value="{{ filter }}" />
-            <input type="hidden" name="fmt" value="{{ fmt }}" />
-            <input type="hidden" name="sort" value="{{ sort }}" />
-            <button type="submit" class="px-4 py-2 bg-ink-800 text-cream-50 rounded-xl text-sm hover:bg-ink-700 transition-all">Buscar</button>
-        </form>
-        <div class="flex gap-1 flex-wrap">
-            {% for f, label in [('all','Todos'),('owned','Coleccion'),('listened','Escuchados'),('wishlist','Wishlist')] %}
-            <a href="/?filter={{ f }}{% if q %}&q={{ q }}{% endif %}{% if fmt %}&fmt={{ fmt }}{% endif %}{% if sort != 'artist' %}&sort={{ sort }}{% endif %}"
-                class="px-3 py-1.5 rounded-full text-xs font-500 transition-all
-                {% if filter == f %}bg-ink-800 text-cream-50{% else %}text-ink-400 hover:text-ink-700 hover:bg-cream-200 border border-cream-200{% endif %}">
-                {{ label }}
-            </a>
-            {% endfor %}
-        </div>
+    <div class="chip-row flex items-center gap-2 overflow-x-auto -mx-6 px-6 md:mx-0 md:px-0 md:justify-center">
+        {% for f, label in [('all','Todos'),('owned','Colección'),('listened','Escuchados'),('wishlist','Wishlist')] %}
+        <a href="/?filter={{ f }}{% if q %}&q={{ q }}{% endif %}{% if fmt %}&fmt={{ fmt }}{% endif %}{% if sort != 'artist' %}&sort={{ sort }}{% endif %}"
+            class="flex-shrink-0 px-4 py-1.5 rounded-full text-xs font-500 transition-all
+            {% if filter == f %}bg-ink-800 text-cream-50{% else %}text-ink-500 hover:bg-cream-200 border border-cream-200{% endif %}">
+            {{ label }}
+        </a>
+        {% endfor %}
     </div>
 
-    <!-- Ordenar + filtros por formato -->
-    <div class="flex items-center gap-3 flex-wrap">
-        <form id="sortForm" action="/" method="GET" class="flex items-center gap-2">
+    <div class="chip-row flex items-center gap-2 overflow-x-auto -mx-6 px-6 md:mx-0 md:px-0 md:justify-center">
+        <form id="sortForm" action="/" method="GET" class="flex-shrink-0">
             <input type="hidden" name="filter" value="{{ filter }}" />
             <input type="hidden" name="fmt" value="{{ fmt }}" />
             {% if q %}<input type="hidden" name="q" value="{{ q }}" />{% endif %}
-            <span class="text-xs text-ink-400 shrink-0">Ordenar:</span>
-            <select name="sort" onchange="this.form.submit()"
-                class="bg-white border border-cream-200 rounded-xl px-3 py-1.5 text-xs text-ink-700 focus:outline-none focus:ring-2 focus:ring-cream-400 transition-all cursor-pointer">
-                <option value="artist"    {% if sort == 'artist'    %}selected{% endif %}>Artista A-Z</option>
-                <option value="year_desc" {% if sort == 'year_desc' %}selected{% endif %}>Año (más nuevo)</option>
-                <option value="year_asc"  {% if sort == 'year_asc'  %}selected{% endif %}>Año (más antiguo)</option>
-                <option value="title"     {% if sort == 'title'     %}selected{% endif %}>Título A-Z</option>
-                <option value="score"     {% if sort == 'score'     %}selected{% endif %}>Puntuación</option>
-                <option value="added"     {% if sort == 'added'     %}selected{% endif %}>Agregado recientemente</option>
+            <select name="sort" onchange="this.form.submit()" aria-label="Ordenar"
+                class="bg-cream-100 border border-cream-200 rounded-full px-3 py-1.5 text-xs text-ink-700 focus:outline-none focus:ring-2 focus:ring-cream-400 transition-all cursor-pointer">
+                <option value="artist"    {% if sort == 'artist'    %}selected{% endif %}>↕ Artista A-Z</option>
+                <option value="year_desc" {% if sort == 'year_desc' %}selected{% endif %}>↕ Año (más nuevo)</option>
+                <option value="year_asc"  {% if sort == 'year_asc'  %}selected{% endif %}>↕ Año (más antiguo)</option>
+                <option value="title"     {% if sort == 'title'     %}selected{% endif %}>↕ Título A-Z</option>
+                <option value="score"     {% if sort == 'score'     %}selected{% endif %}>↕ Puntuación</option>
+                <option value="added"     {% if sort == 'added'     %}selected{% endif %}>↕ Agregado recientemente</option>
             </select>
         </form>
 
         {% if formats %}
-        <div class="flex gap-1.5 flex-wrap">
-            <a href="/?filter={{ filter }}{% if q %}&q={{ q }}{% endif %}{% if sort != 'artist' %}&sort={{ sort }}{% endif %}"
-                class="px-3 py-1 rounded-full text-xs font-500 transition-all
-                {% if not fmt %}bg-ink-700 text-cream-50{% else %}text-ink-400 hover:text-ink-700 hover:bg-cream-200 border border-cream-200{% endif %}">
-                Todos
-            </a>
-            {% for f in formats %}
-            <a href="/?filter={{ filter }}&fmt={{ f }}{% if q %}&q={{ q }}{% endif %}{% if sort != 'artist' %}&sort={{ sort }}{% endif %}"
-                class="px-3 py-1 rounded-full text-xs font-500 transition-all
-                {% if fmt == f %}bg-amber-600 text-white{% else %}text-ink-400 hover:text-ink-700 hover:bg-cream-200 border border-cream-200{% endif %}">
-                {{ f }} <span class="opacity-60">{{ fmt_counts[f] }}</span>
-            </a>
-            {% endfor %}
-        </div>
+        <span class="flex-shrink-0 w-px h-5 bg-cream-300" aria-hidden="true"></span>
+        <a href="/?filter={{ filter }}{% if q %}&q={{ q }}{% endif %}{% if sort != 'artist' %}&sort={{ sort }}{% endif %}"
+            class="flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-500 transition-all
+            {% if not fmt %}bg-ink-800 text-cream-50{% else %}text-ink-500 hover:bg-cream-200 border border-cream-200{% endif %}">
+            Todos los formatos
+        </a>
+        {% for f in formats %}
+        <a href="/?filter={{ filter }}&fmt={{ f }}{% if q %}&q={{ q }}{% endif %}{% if sort != 'artist' %}&sort={{ sort }}{% endif %}"
+            class="flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-500 transition-all
+            {% if fmt == f %}bg-ink-800 text-cream-50{% else %}text-ink-500 hover:bg-cream-200 border border-cream-200{% endif %}">
+            {{ f }} <span class="opacity-60">{{ fmt_counts[f] }}</span>
+        </a>
+        {% endfor %}
         {% endif %}
     </div>
 </div>
+<script>
+// El buscador fijo se pega justo debajo del menú, mida lo que mida
+(function () {
+    const setNavH = () => { const n = document.querySelector('nav'); if (n) document.documentElement.style.setProperty('--nav-h', n.offsetHeight + 'px'); };
+    setNavH(); window.addEventListener('resize', setNavH);
+})();
+</script>
 
-<!-- Grilla de albums -->
-{% if albums %}
-<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-    {% for album in albums %}
-    <a href="/album/{{ album.id }}" class="group block">
-        <div class="relative aspect-square rounded-xl overflow-hidden bg-cream-200 mb-2 shadow-sm group-hover:shadow-md transition-all group-hover:scale-[1.02]">
-            {% if album.cover_url %}
-            <img src="{{ album.cover_url }}" alt="{{ album.title }}" class="w-full h-full object-cover" loading="lazy"
-                onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
-            <div class="hidden w-full h-full items-center justify-center text-4xl">🎵</div>
-            {% else %}
-            <div class="w-full h-full flex items-center justify-center text-4xl">🎵</div>
-            {% endif %}
-
-            <!-- Badges -->
-            <div class="absolute top-2 right-2 flex flex-col gap-1">
-                {% if album.owned %}<span class="text-xs bg-black/50 text-white px-1.5 py-0.5 rounded-full">💿</span>{% endif %}
-                {% if album.wishlist %}<span class="text-xs bg-black/50 text-white px-1.5 py-0.5 rounded-full">🔖</span>{% endif %}
-            </div>
-            {% if album.id == most_recent_id %}
-            <div class="absolute top-2 left-2">
-                <span class="text-xs bg-emerald-500 text-white px-2 py-0.5 rounded-full font-500 shadow-sm">✨ Nuevo</span>
-            </div>
-            {% endif %}
-
-            <!-- Score overlay -->
-            {% if album.score %}
-            <div class="absolute bottom-2 left-2 bg-black/60 text-white text-xs font-700 px-2 py-0.5 rounded-full font-serif">
-                {{ album.score }}/10
-            </div>
-            {% endif %}
+<!-- Recién llegados -->
+{% if recent and not q and filter == 'all' and not fmt %}
+<section class="mb-10">
+    <div class="flex items-baseline gap-3 mb-4">
+        <h2 class="font-serif text-2xl font-700 text-ink-800">Recién llegados</h2>
+        <div class="flex-1 h-px bg-cream-200"></div>
+    </div>
+    <div class="marquee -mx-6 overflow-hidden pb-6 pt-1">
+        <div class="marquee-track flex w-max">
+            {% for album in recent + recent %}
+            <a href="/album/{{ album.id }}" class="group flex-shrink-0 w-40 sm:w-48 mr-5"{% if loop.index > recent | length %} aria-hidden="true" tabindex="-1"{% endif %}>
+                <div class="relative isolate">
+                    <img src="{{ album.cover_url }}" alt="" aria-hidden="true" class="glow absolute inset-0 w-full h-full object-cover -z-10">
+                    <div class="aspect-square rounded-2xl overflow-hidden bg-cream-200 shadow-lg">
+                        <img src="{{ album.cover_url }}" alt="{{ album.title }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy">
+                    </div>
+                </div>
+                <p class="text-sm font-600 text-ink-800 truncate mt-3">{{ album.title }}</p>
+                <p class="text-xs text-ink-400 truncate">{{ album.artist }}</p>
+            </a>
+            {% endfor %}
         </div>
-        <div class="px-0.5">
-            <p class="text-xs font-600 text-ink-700 truncate leading-tight">{{ album.title }}</p>
-            <p class="text-xs text-ink-400 truncate">{{ album.artist }}</p>
-            <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                {% if album.year %}<p class="text-xs text-ink-300">{{ album.year }}</p>{% endif %}
-                {% if album.format_type %}
-                <span class="text-xs text-ink-400 bg-cream-200 px-1.5 py-0 rounded-full leading-5">{{ album.format_type }}</span>
+    </div>
+</section>
+{% endif %}
+
+<!-- Grilla de albums, con separadores según el orden elegido -->
+
+{% if albums %}
+{% set counts = {} %}
+{% for album in albums %}{% set k = group_keys[album.id] %}{% set _ = counts.update({k: counts.get(k, 0) + 1}) %}{% endfor %}
+{% set ns = namespace(prev=None) %}
+<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-4 gap-y-5 sm:gap-x-5 sm:gap-y-7">
+    {% for album in albums %}
+    {% set k = group_keys[album.id] %}
+    {% if k != ns.prev %}
+    {% set ns.prev = k %}
+    <div class="reveal-side col-span-full flex items-baseline gap-3 {{ 'mt-0' if loop.first else 'mt-6' }}">
+        <h3 class="font-serif text-3xl font-700 text-ink-800">{{ k }}</h3>
+        <span class="text-xs text-ink-400">{{ counts[k] }} disco{{ 's' if counts[k] != 1 }}</span>
+        <div class="flex-1 h-px bg-cream-200"></div>
+    </div>
+    {% endif %}
+    <a href="/album/{{ album.id }}" class="reveal group block">
+        <div class="sleeve relative isolate">
+            {% if album.cover_url %}<img src="{{ album.cover_url }}" alt="" aria-hidden="true" class="glow absolute inset-0 w-full h-full object-cover -z-10" loading="lazy">{% endif %}
+            <div class="vinyl" aria-hidden="true">{% if album.cover_url %}<img src="{{ album.cover_url }}" alt="" loading="lazy">{% endif %}</div>
+            <div class="relative z-10 aspect-square rounded-xl overflow-hidden bg-cream-200 shadow-md group-hover:shadow-xl transition-all">
+                {% if album.cover_url %}
+                <img src="{{ album.cover_url }}" alt="{{ album.title }}" class="w-full h-full object-cover" loading="lazy"
+                    onerror="this.style.display='none';this.nextElementSibling.style.display='flex'" />
+                <div class="hidden w-full h-full items-center justify-center text-4xl">🎵</div>
+                {% else %}
+                <div class="w-full h-full flex items-center justify-center text-4xl">🎵</div>
                 {% endif %}
+
+                <!-- Sellos de arriba -->
+                <div class="absolute top-2 left-2 right-2 flex items-start justify-between gap-1">
+                    {% if album.id == most_recent_id %}
+                    <span class="text-[11px] bg-emerald-500 text-white px-2 py-0.5 rounded-full font-500 shadow-sm">✨ Nuevo</span>
+                    {% elif album.format_type %}
+                    <span class="text-[11px] bg-black/55 text-white px-2 py-0.5 rounded-full backdrop-blur-sm truncate max-w-[70%]">{{ album.format_type }}</span>
+                    {% else %}<span></span>{% endif %}
+                    <div class="flex flex-col gap-1">
+                        {% if album.owned %}<span class="text-[11px] bg-black/55 text-white px-1.5 py-0.5 rounded-full">💿</span>{% endif %}
+                        {% if album.wishlist %}<span class="text-[11px] bg-black/55 text-white px-1.5 py-0.5 rounded-full">🔖</span>{% endif %}
+                    </div>
+                </div>
+
+                <!-- Título y artista sobre la tapa -->
+                <div class="absolute inset-x-0 bottom-0 pt-10 px-2.5 pb-2.5" style="background:linear-gradient(to top, rgba(0,0,0,.85), rgba(0,0,0,0))">
+                    <div class="flex items-end gap-2">
+                        <div class="min-w-0 flex-1">
+                            <p class="text-[13px] font-600 text-white truncate leading-tight">{{ album.title }}</p>
+                            <p class="text-[11px] text-white/75 truncate">{{ album.artist }}{% if album.year %} · {{ album.year }}{% endif %}</p>
+                        </div>
+                        {% if album.score %}
+                        <span class="flex-shrink-0 text-[11px] font-700 font-serif bg-white text-black px-1.5 py-0.5 rounded-full">{{ album.score }}</span>
+                        {% endif %}
+                    </div>
+                </div>
             </div>
         </div>
     </a>
@@ -304,6 +444,136 @@ async function clearLastListened() {
     <p class="text-sm text-ink-300 mt-2"><a href="/login" class="underline">Ingresa</a> para sincronizar tu coleccion.</p>
     {% endif %}
 </div>
+{% endif %}
+
+<script>
+(function () {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
+    document.documentElement.classList.add('js-reveal');
+
+    // Aparición escalonada: cada disco de una misma fila entra un poquito después del anterior
+    const io = new IntersectionObserver((entries) => {
+        let i = 0;
+        entries.forEach((e) => {
+            if (!e.isIntersecting) return;
+            if (e.target.classList.contains('reveal')) e.target.style.setProperty('--d', (i++ % 5) * 70 + 'ms');
+            e.target.classList.add('in');
+            // Terminada la subida, el hover pasa a ser rápido
+            if (e.target.classList.contains('reveal')) {
+                e.target.addEventListener('transitionend', (ev) => {
+                    if (ev.propertyName === 'transform') e.target.classList.add('done');
+                }, { once: false });
+            }
+            io.unobserve(e.target);
+        });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+    document.querySelectorAll('.reveal, .reveal-side').forEach((el) => io.observe(el));
+
+    // Parallax de la portada: el mosaico baja más lento y el texto se desvanece
+    const mosaic = document.getElementById('heroMosaic');
+    const content = document.getElementById('heroContent');
+    let ticking = false;
+    window.addEventListener('scroll', () => {
+        if (ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+            const navH = document.querySelector('nav')?.offsetHeight || 64;
+            const y = Math.min(Math.max(navH - mosaic.closest('section').getBoundingClientRect().top, 0), 600);
+            if (mosaic) mosaic.style.transform = `translateY(${y * 0.35}px) scale(1.1)`;
+            if (content) content.style.opacity = Math.max(1 - y / 450, 0.15);
+            ticking = false;
+        });
+    }, { passive: true });
+})();
+</script>
+
+<!-- Scroll animado: GSAP + ScrollTrigger + Lenis (scroll suave), desde CDN como Tailwind -->
+{% if showcase %}
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+<script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
+<script>
+(function () {
+    // Sin GSAP o con "reducir movimiento" las secciones se ven quietas en su estado final
+    if (!window.gsap || !window.ScrollTrigger) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.config({ ignoreMobileResize: true });
+
+    // Scroll suave: Lenis mueve la página y GSAP se sincroniza con él
+    if (window.Lenis) {
+        // Ventanas emergentes y el chat scrollean solas, sin Lenis
+        document.querySelectorAll('.fixed').forEach((el) => el.setAttribute('data-lenis-prevent', ''));
+        const lenis = new Lenis({ lerp: 0.09, smoothWheel: true });
+        lenis.on('scroll', ScrollTrigger.update);
+        gsap.ticker.add((t) => lenis.raf(t * 1000));
+        gsap.ticker.lagSmoothing(0);
+    }
+
+    const navH  = () => document.querySelector('nav')?.offsetHeight || 64;
+    const start = () => `top ${navH()}px`;
+    const mobile = window.innerWidth < 768;
+
+    // 1) Intro: zoom del mosaico hasta la tapa del disco destacado
+    const introEl = document.getElementById('intro');
+    if (introEl) {
+        new IntersectionObserver(([e]) => introEl.classList.toggle('paused', !e.isIntersecting)).observe(introEl);
+        gsap.set('#introHint', { opacity: 1 });
+        gsap.timeline({ scrollTrigger: { trigger: '#intro', start, end: '+=100%', scrub: true, pin: true, anticipatePin: 1 } })
+            .fromTo('#introGrid',  { scale: 1, opacity: 0.9 }, { scale: 1.7, opacity: 0.25, ease: 'power1.in' }, 0)
+            .fromTo('#introCover', { scale: 0.22, rotate: -8 }, { scale: 1, rotate: 0, ease: 'power3.out' }, 0)
+            .to('#introHint', { opacity: 0, duration: 0.15 }, 0)
+            .fromTo('#introText',  { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.3 }, 0.6);
+    }
+
+    // 2) Disco destacado
+    const spot = document.getElementById('spotlight');
+    if (spot) {
+        // Título letra por letra. Cada palabra va entera en un bloque que no se corta,
+        // así el renglón salta entre palabras ("Llegando Los / Monos") y nunca en el medio
+        const title = document.getElementById('spotTitle');
+        const escChar = (c) => c.replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+        title.innerHTML = title.textContent.trim().split(/\s+/).map((word) =>
+            `<span class="spot-word">${[...word].map((c) => `<span class="spot-letter">${escChar(c)}</span>`).join('')}</span>`).join(' ');
+
+        // El vinilo gira siempre, el scroll solo lo saca de la funda
+        gsap.to('#spotVinyl', { rotate: 360, duration: 5, ease: 'none', repeat: -1 });
+
+        // La tapa arranca en el centro de la pantalla, donde terminó la intro
+        const toCenter = () => {
+            const r = document.getElementById('spotStage').getBoundingClientRect();
+            return window.innerWidth / 2 - (r.left + r.width / 2);
+        };
+
+        gsap.timeline({ scrollTrigger: { trigger: spot, start, end: '+=120%', scrub: true, pin: true, anticipatePin: 1, invalidateOnRefresh: true } })
+            .fromTo('#spotGiant', { xPercent: 0 }, { xPercent: -50, ease: 'none' }, 0)
+            .fromTo('#spotDisc', { x: () => mobile ? 0 : toCenter(), rotateY: -28, rotateX: 8 },
+                                 { x: 0, rotateY: 14, rotateX: 0, ease: 'power2.out' }, 0)
+            .fromTo('#spotVinylSlide', { xPercent: 0 }, { xPercent: mobile ? 32 : 48, ease: 'power2.out' }, 0.1)
+            .fromTo('#spotTitle .spot-letter', { yPercent: 110 }, { yPercent: 0, stagger: 0.02, duration: 0.3, ease: 'power3.out' }, 0.2)
+            .fromTo('#spotlight .sp-line', { opacity: 0, y: 24 }, { opacity: 1, y: 0, stagger: 0.08, duration: 0.25 }, 0.3);
+    }
+
+    // 3) Décadas: scroll vertical convertido en horizontal
+    const dec = document.getElementById('decades');
+    const track = document.getElementById('decadeTrack');
+    if (dec && track) {
+        dec.classList.remove('overflow-x-auto');
+        dec.classList.add('overflow-hidden');
+        const dist = () => Math.max(track.scrollWidth - window.innerWidth, 0);
+        const move = gsap.to(track, {
+            x: () => -dist(), ease: 'none',
+            scrollTrigger: { trigger: dec, start, end: () => '+=' + dist(), scrub: true, pin: true, anticipatePin: 1, invalidateOnRefresh: true },
+        });
+        dec.querySelectorAll('.decade-img').forEach((img) => {
+            gsap.fromTo(img, { scale: 1.25 }, { scale: 1, ease: 'none',
+                scrollTrigger: { trigger: img, containerAnimation: move, start: 'left right', end: 'right left', scrub: true } });
+        });
+    }
+
+    window.addEventListener('load', () => ScrollTrigger.refresh());
+})();
+</script>
 {% endif %}
 
 <!-- Modal agregar disco -->
@@ -509,7 +779,7 @@ if (!sessionStorage.getItem('welcomeSeen')) {
         <p class="text-xs text-ink-400 mb-5 text-center">Elegí cuál te gusta más</p>
         <div id="duelGame" class="grid grid-cols-2 gap-4">
             <div id="duelLeft" class="cursor-pointer group" onclick="pickDuel('left')">
-                <div class="aspect-square rounded-2xl overflow-hidden bg-cream-200 mb-2 shadow-md group-hover:shadow-lg group-hover:scale-[1.02] transition-all group-hover:ring-2 group-hover:ring-amber-500">
+                <div class="aspect-square rounded-2xl overflow-hidden bg-cream-200 mb-2 shadow-md group-hover:shadow-lg group-hover:scale-[1.02] transition-all group-hover:ring-2 group-hover:ring-emerald-500">
                     <div id="duelLeftCover" class="w-full h-full flex items-center justify-center text-5xl bg-cream-200">🎵</div>
                 </div>
                 <p id="duelLeftArtist" class="text-xs text-ink-400 truncate"></p>
@@ -517,7 +787,7 @@ if (!sessionStorage.getItem('welcomeSeen')) {
                 <p id="duelLeftMeta" class="text-xs text-ink-300"></p>
             </div>
             <div id="duelRight" class="cursor-pointer group" onclick="pickDuel('right')">
-                <div class="aspect-square rounded-2xl overflow-hidden bg-cream-200 mb-2 shadow-md group-hover:shadow-lg group-hover:scale-[1.02] transition-all group-hover:ring-2 group-hover:ring-amber-500">
+                <div class="aspect-square rounded-2xl overflow-hidden bg-cream-200 mb-2 shadow-md group-hover:shadow-lg group-hover:scale-[1.02] transition-all group-hover:ring-2 group-hover:ring-emerald-500">
                     <div id="duelRightCover" class="w-full h-full flex items-center justify-center text-5xl bg-cream-200">🎵</div>
                 </div>
                 <p id="duelRightArtist" class="text-xs text-ink-400 truncate"></p>
@@ -563,7 +833,7 @@ if (!sessionStorage.getItem('welcomeSeen')) {
         <div class="flex items-center justify-between mb-4">
             <h2 class="font-serif text-xl font-700 text-ink-800">🎰 Tragamonedas</h2>
             <div class="flex items-center gap-4">
-                <span id="slotCoins" class="text-sm font-600 text-amber-600">🪙 5</span>
+                <span id="slotCoins" class="text-sm font-600 text-ink-600">🪙 5</span>
                 <button onclick="closeSlot()" class="text-ink-300 hover:text-ink-600 text-xl leading-none">&times;</button>
             </div>
         </div>
@@ -593,7 +863,7 @@ if (!sessionStorage.getItem('welcomeSeen')) {
 
         <!-- Jackpot celebracion -->
         <div id="slotJackpot" class="hidden mt-5 text-center">
-            <div class="bg-gradient-to-r from-amber-400 via-pink-400 to-amber-400 rounded-2xl p-6 shadow-lg">
+            <div class="bg-gradient-to-r from-pink-500 via-rose-400 to-pink-500 rounded-2xl p-6 shadow-lg">
                 <div class="text-5xl mb-3">🎉🎰🎉</div>
                 <h3 class="font-serif text-2xl font-700 text-white mb-1">¡JACKPOT!</h3>
                 <p class="text-white/80 text-sm mb-3">¡3 discos iguales! Has desbloqueado el badge:</p>
@@ -659,7 +929,7 @@ if (!sessionStorage.getItem('welcomeSeen')) {
             </a>
         </div>
         <button id="randomSpinBtn" onclick="spinRandom()"
-            class="mt-4 px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-white rounded-xl text-sm font-500 transition-all">
+            class="mt-4 px-6 py-2.5 bg-ink-800 hover:bg-ink-700 text-cream-50 rounded-xl text-sm font-500 transition-all">
             🎲 Girar
         </button>
     </div>
@@ -748,6 +1018,7 @@ function _showRecommend(data) {
     document.getElementById('recommendArtist').textContent = data.artist + (data.year ? ` · ${data.year}` : '');
     document.getElementById('recommendReason').textContent = data.reason;
     document.getElementById('recommendLink').href = `/album/${data.id}`;
+    if (data.cover_url) document.getElementById('recommendBg').style.backgroundImage = `url('${data.cover_url}')`;
     card.classList.remove('hidden');
 }
 

@@ -26,6 +26,9 @@ services:
       - "8000:8000"
     env_file:
       - .env
+    environment:
+      # En Windows Docker no avisa los cambios de archivos: el reload revisa cada tanto
+      WATCHFILES_FORCE_POLLING: "true"
     depends_on:
       db:
         condition: service_healthy

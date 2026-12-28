@@ -149,6 +149,21 @@ async def sync_collection(db: Session, user_id: int = None) -> SyncLog:
     return log
 
 
+async def fetch_collection_value() -> dict | None:
+    """Valor de la colección que calcula Discogs (mínimo, medio y máximo), según ventas reales."""
+    if not DISCOGS_TOKEN or not DISCOGS_USERNAME:
+        return None
+    url = f"{BASE_URL}/users/{DISCOGS_USERNAME}/collection/value"
+    try:
+        async with httpx.AsyncClient(timeout=15) as client:
+            resp = await client.get(url, headers=_headers())
+            resp.raise_for_status()
+            data = resp.json()
+    except Exception:
+        return None
+    return {k: data.get(k) for k in ("minimum", "median", "maximum")}
+
+
 async def fetch_release_details(discogs_id: int) -> dict | None:
     url = f"{BASE_URL}/releases/{discogs_id}"
     for attempt in range(3):

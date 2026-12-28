@@ -1,6 +1,7 @@
 import os
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.gzip import GZipMiddleware
 from contextlib import asynccontextmanager
 
 from app.database import engine, Base, SessionLocal
@@ -54,6 +55,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Melomano", version="1.0.0", lifespan=lifespan)
+
+# Comprime las respuestas: la Colección pasa de ~680 KB a ~70 KB (menos tráfico en Railway)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 

@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Estadísticas — Melomano{% endblock %}
+
+{% block head %}
+<style>
+    .timeline { scrollbar-width:none; }
+    .timeline::-webkit-scrollbar { display:none; }
+</style>
+{% endblock %}
+
+{% macro covers(urls) %}
+<div class="flex -space-x-3 flex-shrink-0">
+    {% for url in urls %}
+    <img src="{{ url }}" alt="" loading="lazy" class="w-9 h-9 rounded-md object-cover ring-2 ring-cream-100 shadow-sm">
+    {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro bars(rows) %}
+{% set top = rows | map(attribute='1.count') | max if rows else 1 %}
+<div class="space-y-4">
+    {% for label, g in rows %}
+    <div class="flex items-center gap-4">
+        <div class="flex-1 min-w-0">
+            <div class="flex justify-between text-sm mb-1.5">
+                <span class="text-ink-700 font-500 truncate pr-3">{{ label }}</span>
+                <span class="text-ink-400 flex-shrink-0">{{ g.count }}</span>
+            </div>
+            <div class="h-2 rounded-full bg-cream-200 overflow-hidden">
+                <div class="h-full rounded-full bg-ink-800" style="width:{{ (g.count / top * 100) | round(1) }}%"></div>
+            </div>
+        </div>
+        {{ covers(g.covers) }}
+    </div>
+    {% else %}
+    <p class="text-sm text-ink-400">Sin datos todavía.</p>
+    {% endfor %}
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 sm:px-6 pb-16">
+
+    <!-- Portada: mosaico de tapas + valor -->
+    <section class="relative isolate overflow-hidden rounded-3xl mb-10 shadow-xl" style="background:#252320">
+        <div class="absolute inset-0 -z-10 grid grid-cols-4 sm:grid-cols-6 gap-1 scale-110 blur-[2px] opacity-60" aria-hidden="true">
+            {% for url in mosaic %}
+            <img src="{{ url }}" alt="" class="w-full aspect-square object-cover" loading="lazy">
+            {% endfor %}
+        </div>
+        <div class="absolute inset-0 -z-10" style="background:linear-gradient(to top, rgba(0,0,0,.85), rgba(0,0,0,.45))" aria-hidden="true"></div>
+
+        <div class="px-6 py-10 sm:px-10 sm:py-14 text-center text-white">
+            <p class="text-xs uppercase tracking-[.25em] text-white/70">Tu colección</p>
+            <h1 class="font-serif text-4xl sm:text-5xl font-700 mt-2">{{ total }} discos</h1>
+
+            {% if value and value.median %}
+            <p class="text-sm text-white/70 mt-8">Vale, según Discogs</p>
+            <p class="font-serif text-5xl sm:text-6xl font-700 mt-1">{{ value.median }}</p>
+
+            <div class="max-w-md mx-auto mt-8">
+                <div class="relative h-1.5 rounded-full bg-white/25">
+                    <div class="absolute -top-1.5 w-4 h-4 rounded-full bg-white shadow -translate-x-1/2" style="left:{{ value.median_pct }}%"></div>
+                </div>
+                <div class="flex justify-between text-xs text-white/70 mt-3">
+                    <span>Mínimo {{ value.minimum }}</span>
+                    <span>Máximo {{ value.maximum }}</span>
+                </div>
+            </div>
+            <p class="text-xs text-white/50 mt-5">Calculado por Discogs con lo que se vendió de cada disco</p>
+            {% elif is_admin %}
+            <p class="text-sm text-white/60 mt-6">No se pudo consultar el valor en Discogs</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Joyitas -->
+    {% if gems %}
+    {% set first = gems[0] %}
+    <section class="mb-10">
+        <h2 class="font-serif text-2xl font-700 text-ink-800">💎 Joyitas</h2>
+        <p class="text-ink-400 text-sm mt-1 mb-5">Los discos que más gente busca en Discogs comparado con cuántos lo tienen.</p>
+
+        <a href="/album/{{ first.id }}" class="group flex flex-col sm:flex-row gap-5 sm:gap-6 items-center rounded-3xl border border-cream-200 bg-cream-100 p-5 sm:p-6 mb-5 hover:shadow-lg transition-all">
+            <div class="w-48 sm:w-44 aspect-square rounded-2xl overflow-hidden bg-cream-200 shadow-lg flex-shrink-0">
+                {% if first.cover_url %}
+                <img src="{{ first.cover_url }}" alt="{{ first.title }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                {% else %}
+                <div class="w-full h-full flex items-center justify-center text-5xl">🎵</div>
+                {% endif %}
+            </div>
+            <div class="text-center sm:text-left min-w-0">
+                <p class="text-xs uppercase tracking-[.2em] text-ink-400">La más buscada de tu colección</p>
+                <p class="font-serif text-2xl sm:text-3xl font-700 text-ink-800 mt-2">{{ first.title }}</p>
+                <p class="text-ink-500 mt-0.5">{{ first.artist }}{% if first.year %} · {{ first.year }}{% endif %}</p>
+                <div class="flex flex-wrap justify-center sm:justify-start gap-2 mt-4">
+                    <span class="px-3 py-1 rounded-full text-xs font-600 bg-ink-800 text-cream-50">{{ first.discogs_want }} lo buscan</span>
+                    <span class="px-3 py-1 rounded-full text-xs font-600 border border-cream-300 text-ink-600">{{ first.discogs_have }} lo tienen</span>
+                </div>
+            </div>
+        </a>
+
+        {% if gems | length > 1 %}
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {% for a in gems[1:] %}
+            <a href="/album/{{ a.id }}" class="group rounded-2xl border border-cream-200 bg-cream-100 overflow-hidden hover:shadow-md transition-all">
+                <div class="relative aspect-square bg-cream-200 overflow-hidden">
+                    {% if a.cover_url %}
+                    <img src="{{ a.cover_url }}" alt="{{ a.title }}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy">
+                    {% else %}
+                    <div class="w-full h-full flex items-center justify-center text-4xl">🎵</div>
+                    {% endif %}
+                    <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[11px] font-600 bg-black/70 text-white">#{{ loop.index + 1 }}</span>
+                </div>
+                <div class="p-3">
+                    <p class="text-sm font-600 text-ink-800 truncate">{{ a.title }}</p>
+                    <p class="text-xs text-ink-400 truncate">{{ a.artist }}</p>
+                    <p class="text-xs text-ink-500 mt-1.5">{{ a.discogs_want }} lo buscan · {{ a.discogs_have }} lo tienen</p>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </section>
+    {% endif %}
+
+    <!-- Décadas: línea de tiempo -->
+    {% if decades %}
+    <section class="mb-10">
+        <h2 class="font-serif text-2xl font-700 text-ink-800 mb-5">Por década</h2>
+        <div class="timeline flex gap-4 overflow-x-auto pb-2">
+            {% for label, g in decades %}
+            <div class="w-28 flex-shrink-0 text-center">
+                <div class="w-28 aspect-square rounded-2xl overflow-hidden bg-cream-200 shadow-md">
+                    {% if g.covers %}
+                    <img src="{{ g.covers[0] }}" alt="" class="w-full h-full object-cover" loading="lazy">
+                    {% else %}
+                    <div class="w-full h-full flex items-center justify-center text-3xl">🎵</div>
+                    {% endif %}
+                </div>
+                <p class="font-serif text-lg font-700 text-ink-800 mt-2">{{ label }}</p>
+                <p class="text-xs text-ink-400">{{ g.count }} disco{{ 's' if g.count != 1 }}</p>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Género y formato -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <section class="rounded-3xl border border-cream-200 bg-cream-100 p-6">
+            <h2 class="font-serif text-xl font-700 text-ink-800 mb-5">Por género</h2>
+            {{ bars(genres) }}
+        </section>
+        <section class="rounded-3xl border border-cream-200 bg-cream-100 p-6">
+            <h2 class="font-serif text-xl font-700 text-ink-800 mb-5">Por formato</h2>
+            {{ bars(formats) }}
+        </section>
+    </div>
+
+</div>
+{% endblock %}

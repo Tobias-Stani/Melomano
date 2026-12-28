@@ -93,6 +93,7 @@
                     ('/wishlist', 'Wishlist',   '/wishlist' in request.url.path),
                     ('/setlist',  'Setlist',    '/setlist'  in request.url.path),
                     ('/peliculas', 'Películas', '/peliculas' in request.url.path),
+                    ('/estadisticas', 'Estadísticas', '/estadisticas' in request.url.path),
                 ] %}
                 {# Sin sesión solo se muestran las secciones públicas; el resto manda al login #}
                 {% if not user and request.state.public_wishlist %}
@@ -200,6 +201,10 @@
             <a href="/peliculas" class="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all
                 {% if '/peliculas' in request.url.path %}bg-cream-200 text-ink-800{% else %}text-ink-500 hover:bg-cream-200{% endif %}">
                 🎬 Películas
+            </a>
+            <a href="/estadisticas" class="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all
+                {% if '/estadisticas' in request.url.path %}bg-cream-200 text-ink-800{% else %}text-ink-500 hover:bg-cream-200{% endif %}">
+                📊 Estadísticas
             </a>
             {% endif %}
             {% if not user and request.state.public_wishlist %}
@@ -453,5 +458,7 @@
         });
     </script>
     {% block scripts %}{% endblock %}
+    <!-- Reproductor de fragmentos (barra fija abajo, sigue entre páginas) -->
+    <script src="/static/js/player.js"></script>
 </body>
 </html>
