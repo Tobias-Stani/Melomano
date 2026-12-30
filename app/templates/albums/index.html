@@ -23,7 +23,7 @@
 .hero-primary { background:#f9f3e8; color:#252320; transition:background .2s; }
 .hero-primary:hover { background:#fff; }
 .more-menu summary { list-style:none; }
-.chip-row { scrollbar-width:none; }
+.chip-row { scrollbar-width:none; overscroll-behavior-x:contain; } /* deslizar de costado no dispara "atrás" */
 .chip-row::-webkit-scrollbar { display:none; }
 .more-menu summary::-webkit-details-marker { display:none; }
 
@@ -61,6 +61,34 @@
 body { overflow-x:clip; }
 .bleed { width:100vw; margin-left:calc(50% - 50vw); }
 .screen { height:calc(100svh - var(--nav-h, 64px)); min-height:520px; }
+/* Destacado + décadas en una sola escena: el fondo se corta en la diagonal de la cinta,
+   la cinta pisa el borde, pasa por detrás de la tapa y el texto gigante va inclinado igual.
+   --cut = 100vw * tan(6°): cuánto sube la diagonal de izquierda a derecha. */
+.spot-cut { --cut:10.5vw; --lift:0px; overflow-x:clip; margin-bottom:3.5rem; }
+/* Celular: mientras el destacado está fijo, su borde de abajo coincide con el de la pantalla.
+   Se sube la cinta para que entre entera y no se deslice sobre la zona de gestos del teléfono
+   (deslizar ahí de costado es "atrás" y devolvía al inicio). */
+@media (max-width:767px) { .spot-cut { --lift:3.5rem; margin-bottom:1.5rem; } }
+.spot-cut .spot-bg { clip-path:polygon(0 0, 100% 0, 100% calc(100% - var(--cut) - var(--lift)), 0 calc(100% - var(--lift))); }
+.spot-cut .spot-tilt { transform:rotate(-6deg); transform-origin:50% 100%; }
+.spot-cut .spot-content { padding-bottom:calc(var(--cut) * .5 + 3.5rem + var(--lift)); } /* el contenido queda arriba de la cinta; la tapa apenas la roza */
+.dec-band { width:120vw; left:-10vw; top:calc(100% - var(--cut) / 2 - var(--lift)); transform:translateY(-50%) rotate(-6deg); background:#6e1f2b; box-shadow:0 24px 50px -24px rgba(0,0,0,.6); }
+/* Celular: solo el fondo de la cinta va inclinado; la fila de décadas queda derecha.
+   Si la fila gira, un deslizamiento vertical se lee en parte como lateral y traba la página. */
+@media (max-width:767px) {
+  .dec-band { transform:translateY(-50%); background:none; box-shadow:none; }
+  .dec-band::before { content:""; position:absolute; inset:-14px 0; background:#6e1f2b; transform:rotate(-6deg); box-shadow:0 24px 50px -24px rgba(0,0,0,.6); z-index:-1; }
+}
+.dec-chip { background:rgba(0,0,0,.18); transition:background .2s, transform .2s; }
+.dec-chip:hover { background:rgba(0,0,0,.32); transform:translateY(-3px); }
+.dec-chip:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+.dec-stack { display:flex; }
+.dec-stack img { width:44px; height:44px; border-radius:8px; object-fit:cover; box-shadow:0 4px 10px rgba(0,0,0,.5); }
+.dec-stack img + img { margin-left:-26px; }
+.dec-stack img:nth-child(1) { transform:rotate(-8deg); }
+.dec-stack img:nth-child(3) { transform:rotate(8deg); }
+.dec-chip:hover .dec-stack img + img { margin-left:-14px; }
+@media (min-width:768px) { .dec-stack img { width:48px; height:48px; } .dec-stack img + img { margin-left:-30px; } .dec-chip:hover .dec-stack img + img { margin-left:-16px; } }
 .sp-vinyl { background:repeating-radial-gradient(circle, #151515 0 2px, #222 2px 4px); box-shadow:0 10px 40px rgba(0,0,0,.5); }
 .sp-vinyl img { position:absolute; inset:34%; width:32%; height:32%; border-radius:9999px; object-fit:cover; }
 
@@ -253,14 +281,37 @@ async function clearLastListened() {
 
 {% if showcase and spotlight %}
 <!-- Disco destacado: título gigante que pasa detrás, tapa en 3D y vinilo girando -->
-<section id="spotlight" class="bleed screen relative overflow-hidden mb-8 text-white" style="background:#141311">
-    <div class="absolute inset-0 bg-cover bg-center blur-3xl opacity-25 scale-125" style="background-image:url('{{ spotlight.cover_url }}')" aria-hidden="true"></div>
-    <div id="spotGiant" class="spot-giant absolute top-1/2 -translate-y-1/2 left-0 whitespace-nowrap font-serif font-700 leading-none text-[26vw] md:text-[18vw] select-none pointer-events-none" aria-hidden="true">
-        {{ spotlight.title }} · {{ spotlight.artist }} · {{ spotlight.title }} · {{ spotlight.artist }} ·
+<section id="spotlight" class="bleed screen relative text-white {{ 'spot-cut' if decade_panels | length > 1 else 'overflow-hidden mb-8' }}">
+    <!-- Fondo del destacado: termina en la misma diagonal que la cinta de décadas -->
+    <div class="spot-bg absolute inset-0 overflow-hidden" style="background:#141311" aria-hidden="true">
+        <div class="absolute inset-0 bg-cover bg-center blur-3xl opacity-25 scale-125" style="background-image:url('{{ spotlight.cover_url }}')"></div>
+        <div class="spot-tilt absolute inset-0">
+            <div id="spotGiant" class="spot-giant absolute top-[42%] -translate-y-1/2 left-0 whitespace-nowrap font-serif font-700 leading-none text-[26vw] md:text-[18vw] select-none pointer-events-none">
+                {{ spotlight.title }} · {{ spotlight.artist }} · {{ spotlight.title }} · {{ spotlight.artist }} ·
+            </div>
+        </div>
     </div>
+    {% if decade_panels | length > 1 %}
+<!-- Décadas: cinta en diagonal que pisa el borde del destacado; cada década salta a sus discos -->
+    <div id="decades" class="dec-band absolute z-10" role="navigation" aria-label="Tu colección por década">
+        <div id="decadeTrack" class="chip-row flex items-center gap-3 md:gap-4 py-3 md:py-4 px-[8vw] overflow-x-auto">
+            <span class="flex-shrink-0 font-serif italic text-cream-200/70 text-lg md:text-xl pr-2">Por década</span>
+            {% for d in decade_panels %}
+            <a href="/?sort=year_asc#d-{{ d.label }}" aria-label="Ver los discos de los {{ d.label }}" class="dec-chip group flex-shrink-0 flex items-center gap-3 md:gap-4 rounded-full pl-2 pr-5 md:pr-7 py-2">
+                <span class="dec-stack" aria-hidden="true">
+                    {% for c in d.covers[:3] %}<img src="{{ c }}" alt="" loading="lazy">{% endfor %}
+                </span>
+                <span class="font-serif text-3xl md:text-4xl font-700 leading-none text-white">{{ d.label }}</span>
+                <span class="text-white/60 text-xs md:text-sm leading-tight">{{ d.count }}<br>disco{{ 's' if d.count != 1 }}</span>
+            </a>
+            {% if not loop.last %}<span class="flex-shrink-0 text-white/30 text-xl" aria-hidden="true">✦</span>{% endif %}
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
 
-    <div class="relative h-full max-w-6xl mx-auto px-6 flex flex-col md:flex-row-reverse items-center justify-center gap-8 md:gap-16">
-        <div id="spotStage" class="flex-shrink-0" style="perspective:1200px">
+    <div class="spot-content relative h-full max-w-6xl mx-auto px-6 flex flex-col md:flex-row-reverse items-center justify-center gap-8 md:gap-16">
+        <div id="spotStage" class="relative z-20 flex-shrink-0" style="perspective:1200px">
             <div id="spotDisc" class="relative w-[46vmin] max-w-[360px] aspect-square" style="transform-style:preserve-3d">
                 <div id="spotVinylSlide" class="absolute" style="inset:3%; transform:translateX(42%)" aria-hidden="true">
                     {% set spot_kind = media_kind(spotlight.format_type) %}
@@ -289,28 +340,6 @@ async function clearLastListened() {
 </section>
 {% endif %}
 
-{% if showcase and decade_panels | length > 1 %}
-<!-- Décadas: al bajar, la sección se mueve de costado -->
-<section id="decades" class="bleed screen relative overflow-x-auto overflow-y-hidden mb-8" style="background:#141311">
-    <p class="absolute top-6 inset-x-0 text-center text-white/60 text-xs uppercase tracking-[.3em]">Tu colección por década</p>
-    <div id="decadeTrack" class="h-full flex items-center gap-6 md:gap-8 px-[10vw] w-max">
-        {% for d in decade_panels %}
-        <div class="relative w-[78vw] sm:w-[60vw] md:w-[42vw] h-[64%] flex-shrink-0 rounded-3xl overflow-hidden shadow-2xl">
-            <div class="absolute inset-0 grid grid-cols-2 grid-rows-2" aria-hidden="true">
-                {% for i in range(4) %}
-                <img src="{{ d.covers[i % d.covers | length] }}" alt="" class="decade-img w-full h-full object-cover" loading="lazy">
-                {% endfor %}
-            </div>
-            <div class="absolute inset-0" style="background:linear-gradient(to top, rgba(0,0,0,.88), rgba(0,0,0,.1) 60%)" aria-hidden="true"></div>
-            <div class="absolute bottom-0 inset-x-0 p-6 md:p-8 text-white">
-                <p class="font-serif text-6xl md:text-8xl font-700 leading-none">{{ d.label }}</p>
-                <p class="text-white/70 mt-2">{{ d.count }} disco{{ 's' if d.count != 1 }}</p>
-            </div>
-        </div>
-        {% endfor %}
-    </div>
-</section>
-{% endif %}
 
 <!-- Filtros y busqueda -->
 <!-- Solo el buscador queda fijo al bajar; pegado al menú, de borde a borde -->
@@ -415,7 +444,7 @@ async function clearLastListened() {
     {% set k = group_keys[album.id] %}
     {% if k != ns.prev %}
     {% set ns.prev = k %}
-    <div class="reveal-side col-span-full flex items-baseline gap-3 {{ 'mt-0' if loop.first else 'mt-6' }}">
+    <div id="d-{{ k }}" class="reveal-side col-span-full flex items-baseline gap-3 {{ 'mt-0' if loop.first else 'mt-6' }}" style="scroll-margin-top:calc(var(--nav-h, 64px) + 80px)">
         <h3 class="font-serif text-3xl font-700 text-ink-800">{{ k }}</h3>
         <span class="text-xs text-ink-400">{{ counts[k] }} disco{{ 's' if counts[k] != 1 }}</span>
         <div class="flex-1 h-px bg-cream-200"></div>
@@ -584,26 +613,23 @@ async function clearLastListened() {
             .fromTo('#spotVinylSlide', { xPercent: 0 }, { xPercent: mobile ? 32 : 48, ease: 'power2.out' }, 0.1)
             .fromTo('#spotTitle .spot-letter', { yPercent: 110 }, { yPercent: 0, stagger: 0.02, duration: 0.3, ease: 'power3.out' }, 0.2)
             .fromTo('#spotlight .sp-line', { opacity: 0, y: 24 }, { opacity: 1, y: 0, stagger: 0.08, duration: 0.25 }, 0.3);
+
+        // 3) Décadas: la cinta corre de costado durante el destacado (en celular se desliza con el dedo)
+        const track = document.getElementById('decadeTrack');
+        const dist = () => track ? Math.max(track.scrollWidth - window.innerWidth * 1.1, 0) : 0;
+        if (track && !mobile && dist() > 0) {
+            track.classList.remove('overflow-x-auto');
+            gsap.fromTo(track, { x: 0 }, { x: () => -dist(), ease: 'none',
+                scrollTrigger: { trigger: spot, start: 'top bottom', end: () => '+=' + (window.innerHeight * 2.2), scrub: true, invalidateOnRefresh: true } });
+        }
     }
 
-    // 3) Décadas: scroll vertical convertido en horizontal
-    const dec = document.getElementById('decades');
-    const track = document.getElementById('decadeTrack');
-    if (dec && track) {
-        dec.classList.remove('overflow-x-auto');
-        dec.classList.add('overflow-hidden');
-        const dist = () => Math.max(track.scrollWidth - window.innerWidth, 0);
-        const move = gsap.to(track, {
-            x: () => -dist(), ease: 'none',
-            scrollTrigger: { trigger: dec, start, end: () => '+=' + dist(), scrub: true, pin: true, anticipatePin: 1, invalidateOnRefresh: true },
-        });
-        dec.querySelectorAll('.decade-img').forEach((img) => {
-            gsap.fromTo(img, { scale: 1.25 }, { scale: 1, ease: 'none',
-                scrollTrigger: { trigger: img, containerAnimation: move, start: 'left right', end: 'right left', scrub: true } });
-        });
-    }
-
-    window.addEventListener('load', () => ScrollTrigger.refresh());
+    window.addEventListener('load', () => {
+        ScrollTrigger.refresh();
+        // Al tocar una década se llega directo a sus discos, aunque las secciones fijadas cambien el alto
+        const target = location.hash && document.getElementById(location.hash.slice(1));
+        if (target) target.scrollIntoView();
+    });
 })();
 </script>
 {% endif %}
